@@ -61,3 +61,11 @@ a.hub-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,42,107
 .hub-box{width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
 .hub-box .btn{width:100%}
 .auth-form .input-ic .eye{width:44px;height:44px;right:1px;place-items:center}.auth-form .input-ic:has(.eye) .input{padding-right:48px}
+/* student page: Student Life's .pv look; shortcuts and the score card are links here (they open the department's own student page) */
+.pv .pv-quick a{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink-700);font:500 12px/1.3 var(--font-display);text-align:center;text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.pv .pv-quick a:active .m-q-ic{transform:scale(.94)}
+.pv a.m-hero{text-decoration:none}
+.pv-child{display:flex;flex-direction:column;gap:14px}
+.pv-top .btn{min-height:44px}
+img.pv-photo:not([src]){visibility:hidden}
+.pv-top .brand-row{border-bottom:0;padding-bottom:0}

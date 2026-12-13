@@ -62,7 +62,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213g" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213h" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -75,7 +75,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213g" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213h" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -155,7 +155,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213g" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213h" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
   const noticeRow = (n) => { const d = dept(deptOf(n)); return `<a class="hub-n" href="${esc(noticeHref(n))}"><span class="badge hub-b-${d.id}">${esc(d.name)}</span><span class="grow"><b>${esc(n.title)}</b>${n.body ? ` · ${esc(n.body)}` : ''}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`; };
@@ -180,23 +180,57 @@
       <section class="card"><div class="card-head"><h3>แจ้งเตือนล่าสุด</h3></div><div class="card-body hub-list">${list.length ? list.map(noticeRow).join('') : UI.empty('ยังไม่มีแจ้งเตือน', 'bell')}</div></section></div>`;
     UI.refreshIcons();
   }
+  // student page = Student Life's student page look (owner, 13 Dec 2026, screenshot: "อยากได้หน้าของนักเรียนแบบนี้เลย"):
+  // name card, score card, shortcut icons, bottom bar. Data only from what the student account already reads
+  // (parent_view / ol_my_class / own notices); every action opens the department's own student page.
+  const SL = '../Student-Affairs---Thk/#/parent';
+  function level(score, base) {
+    const pct = (score / base) * 100;
+    if (score > base) return { label: 'ดีเยี่ยม', ic: 'award' };
+    if (pct >= 100) return { label: 'ดีมาก', ic: 'smile' };
+    if (pct >= 80) return { label: 'ดี', ic: 'thumbs-up' };
+    if (pct >= 60) return { label: 'ควรดูแล', ic: 'eye' };
+    return { label: 'ต้องติดตามใกล้ชิด', ic: 'triangle-alert' };
+  }
+  const q = (href, ic, label, ext) => `<a href="${esc(href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}><span class="m-q-ic">${icon(ic)}</span><span>${esc(label)}</span></a>`;
+  function childHtml(c, line, first) {
+    const base = Number(c.baseScore) || 100, lv = 'score' in c ? level(Number(c.score), base) : null;
+    return `<section class="pv-child">
+      <div class="pv-hero">${c.photoPath ? `<img class="pv-photo" data-stu-photo="${esc(c.photoPath)}" alt="">` : `<div class="pv-photo">${esc(String(c.first || '?').slice(0, 1))}</div>`}
+        <div class="grow"><h2>${esc(`${c.prefix || ''}${c.first || ''} ${c.last || ''}`)}</h2>
+          <div class="pv-chips"><span>${icon('school', 'i16')}ม.${esc(c.grade)}/${esc(c.room)}${c.no ? ' เลขที่ ' + esc(c.no) : ''}</span><span>${icon('hash', 'i16')}${esc(c.id)}</span></div>
+          ${c.advisor ? `<div class="pv-adv">${icon('user-round', 'i16')}ครูที่ปรึกษา: ${esc(c.advisor)}</div>` : ''}</div></div>
+      ${lv ? `<a class="m-hero" href="${SL}"><span class="m-hero-l"><span class="m-hero-k">คะแนนความประพฤติ · ภาคเรียนที่ ${esc(c.term || '')}</span>
+        <span class="m-hero-n"><b>${Number(c.score)}</b> / ${base}</span><span class="m-hero-t">${esc(lv.label)} · กดเพื่อดูคะแนนและบันทึกพฤติกรรม</span></span><span class="m-hero-ic" aria-hidden="true">${icon(lv.ic, 'i28')}</span></a>` : ''}
+      <div class="pv-quick" aria-label="ทางลัด">${q(SL, 'door-open', 'ขอออกนอกโรงเรียน')}${q(SL, 'award', 'คะแนน / พฤติกรรม')}${q(SL, 'heart-handshake', 'ดูแลช่วยเหลือ')}
+        ${first ? q(SL, 'hand-helping', 'เก็บของได้') + q(SL, 'package-search', 'ของหายได้คืน') : ''}${okLine(line) ? q(line, 'message-circle', 'กลุ่ม LINE ห้องเรียน', true) : ''}</div>
+    </section>`;
+  }
   async function studentPage(p) {
-    const [cls, ln] = await Promise.all([
+    const [cls, view, ln] = await Promise.all([
       rpc('ol_my_class').catch(() => []),
+      rpc('parent_view').catch(() => null),
       sb.from('notices').select('id,title,body,url,at').order('at', { ascending: false }).limit(5),
     ]);
-    const kids = cls || [], news = (ln.data || []).filter((n) => deptOf(n) === 'life');
-    const who = kids.length === 1 ? `${kids[0].name} · ม.${kids[0].g}/${kids[0].r}` : kids.length ? kids.map((k) => `${k.name} ม.${k.g}/${k.r}`).join(' · ') : '';
-    const sec = (d, body) => `<section class="card hub-sec hub-t-${d.id}"><div class="card-head"><h3><span class="hub-ic">${icon(d.ic)}</span>ฝ่าย${esc(d.name)}</h3></div><div class="card-body">${body}</div></section>`;
-    const life = sec(dept('life'), `<a class="btn primary hub-go" href="../Student-Affairs---Thk/#/parent">${icon('arrow-right', 'i16')}หน้านักเรียน: คะแนนความประพฤติ ขออนุญาตออก ของหายได้คืน และอื่น ๆ</a>
-      ${news.length ? `<div class="hub-list">${news.map(noticeRow).join('')}</div>` : ''}`);
-    const academic = sec(dept('academic'), kids.length ? kids.map((k) => `<div class="hub-line"><b>กลุ่ม LINE ห้องเรียน ม.${esc(k.g)}/${esc(k.r)}</b>${kids.length > 1 ? ` <span class="muted small">${esc(k.name)}</span>` : ''}
-        ${okLine(k.url) ? `<a class="btn green hub-go" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${icon('message-circle', 'i16')}เข้ากลุ่ม LINE ห้องเรียน</a>` : '<div class="muted small">ครูที่ปรึกษายังไม่ได้ใส่ลิงก์กลุ่ม LINE ของห้อง</div>'}</div>`).join('')
-      : UI.empty('ไม่พบห้องเรียนของบัญชีนี้', 'school'));
-    $('#hub').innerHTML = `${head(who || 'นักเรียน', 'นักเรียน / ผู้ปกครอง')}<div class="hub-main">
-      <h2 class="hub-hello">${hello()}${kids.length === 1 ? ' ' + esc(kids[0].name) : ''}</h2>
-      ${life}${academic}</div>`;
+    const lines = cls || [], kids = (view && view.students) || [];
+    const lineOf = (c) => (lines.find((k) => String(k.g) === String(c.grade) && String(k.r) === String(c.room)) || {}).url;
+    const news = (ln.data || []).filter((n) => deptOf(n) === 'life');
+    const firstLine = lines.map((k) => k.url).find(okLine);
+    const body = kids.length ? kids.map((c, i) => childHtml(c, lineOf(c), i === 0)).join('')
+      : `<div class="card"><div class="card-body">${UI.empty('ไม่พบข้อมูลนักเรียนของบัญชีนี้', 'school')}<a class="btn primary hub-go" href="${SL}">${icon('arrow-right', 'i16')}ไปหน้านักเรียนของ Student Life</a></div></div>`;
+    const t = (href, ic, label, cls, ext) => `<a href="${esc(href)}" class="${cls || ''}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`;
+    $('#hub').innerHTML = `<div class="pv">
+      <header class="pv-top"><div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261213h" alt=""></div><div><b>TK SCHOOLHUB</b><span>นักเรียน / ผู้ปกครอง</span></div></div>
+        <button type="button" class="btn ghost" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button></header>
+      <main class="pv-main">${body}
+        ${news.length ? `<section class="card hub-sec hub-t-life"><div class="card-head"><h3><span class="hub-ic">${icon('bell')}</span>ข่าวจากฝ่ายกิจการนักเรียน</h3></div><div class="card-body hub-list">${news.map(noticeRow).join('')}</div></section>` : ''}
+      </main>
+      <nav class="tabbar pv-tabbar" aria-label="เมนูด่วน">${t('#', 'house', 'หน้าแรก', 'on')}${t(SL, 'award', 'คะแนน')}<a href="${SL}" class="tb-main">${icon('door-open')}<span>ขอออก</span></a>${t(SL, 'package-search', 'ของหาย')}${firstLine ? t(firstLine, 'message-circle', 'กลุ่ม LINE', '', true) : t(SL, 'heart-handshake', 'ดูแลช่วยเหลือ')}</nav></div>`;
     UI.refreshIcons();
+    $('#hub .tabbar a.on').addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    // own child's photo: student-photos lets a parent account read only its linked children
+    document.querySelectorAll('[data-stu-photo]').forEach((img) => sb.storage.from('student-photos').createSignedUrl(img.dataset.stuPhoto, 3600)
+      .then(({ data }) => { if (data && data.signedUrl) img.src = data.signedUrl; else img.removeAttribute('data-stu-photo'); }, () => {}));
   }
 
   /* ---- start ---- */

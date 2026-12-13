@@ -1,5 +1,4 @@
-/* copied from THK-Academic 166acf1 (originally Student Life); keep in step by hand */
-/* copied from Student Life (e7d464a) — the shared design system; keep in step by hand */
+/* copied from Student Life (student-affairs-web 29b35fb); keep in step by hand */
 /* fonts are linked from each page (no @import chain: it made the browser wait for this file before asking for the fonts) */
 /* ---------- Tokens (Student Affairs – Thk design system) ---------- */
 :root{
@@ -990,7 +989,9 @@ body.ro .page-head .actions .btn.accent, body.ro .page-head .actions .btn.primar
 .bell-n:empty{display:none}
 .bell-n{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red-700);color:#fff;font:600 12px/20px var(--font-body);text-align:center;box-shadow:0 0 0 2px #fff}
 .bell-box{position:absolute;right:0;top:44px;width:min(340px,calc(100vw - 24px));background:#fff;border:1px solid var(--ink-200);border-radius:var(--radius-md);box-shadow:0 12px 32px rgba(0,0,0,.15);z-index:60;overflow:hidden}
-.bell-head{font-weight:600;padding:10px 14px;border-bottom:1px solid var(--ink-200)}
+.bell-head{font-weight:600;padding:8px 10px 8px 14px;border-bottom:1px solid var(--ink-200);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bell-head [data-bell-clear]{min-height:36px;font-weight:500;color:var(--red,#C70E14)}
+@media (max-width:640px){.bell-head [data-bell-clear]{min-height:44px}}
 .bell-item{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;color:var(--ink-900);text-decoration:none;border-bottom:1px solid var(--ink-100,#eef0f4)}
 .bell-item:hover{background:var(--ink-50,#f5f6fa)}
 .bell-empty{padding:14px}
@@ -1198,7 +1199,6 @@ body.no-nurse [data-action="nurse-follow"], body.no-nurse [data-action="nurse-ed
 .pk04 .pk-grid th,.pk-sheet .pk-grid th{text-align:center;font-weight:700}
 .pk04 .pk-sg{text-align:center;margin-top:10px;line-height:1.9}
 .pk04 .pk-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
-.pk04 .pk-sdc{border:1px solid #000;padding:6px 8px;font-size:12.5px;margin-top:10px}
 .pk-sheet .pk-days-tbl td{height:30px;text-align:center}
 .pk-sheet .pk-days-tbl td:nth-child(4),.pk-sheet .pk-days-tbl td:nth-child(5){text-align:left}
 .pk-h{margin:14px 0 6px;font-size:15px}
@@ -1242,3 +1242,341 @@ body.ro .page-head.acts-only:not(:has(.btn:not(.accent):not(.primary))){display:
 .pl-ack{font-weight:600;background:#fffbeb;border-color:#f59e0b}
 .pl-miss{margin:12px 0}
 .pl-miss summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+/* ตรวจระเบียบวินัย on phones (teachers / grade heads, 9 Dec 2026: "ใช้งานยาก ไม่เต็มจอ"): topics as chips, one card per student, no sideways scroll, summary stays in view */
+.dc-no{display:none}
+.dc-topics{flex-direction:row;flex-wrap:wrap;gap:6px}
+.dc-topics label{align-items:center;border:1px solid var(--ink-200);border-radius:999px;padding:4px 10px;background:var(--white)}
+.dc-topics input{margin:0}
+@media (max-width:640px){
+  #dc-grid{max-height:none;overflow:visible}
+  #dc-grid>.tbl.dc-grid,#dc-grid>.tbl.dc-grid tbody{display:block;width:100%}
+  #dc-grid>.tbl.dc-grid thead{display:none}
+  #dc-grid>.tbl.dc-grid td.dc-na{display:none} /* boys: no bow cell in the phone card */
+  #dc-grid>.tbl.dc-grid tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--ink-200)}
+  #dc-grid>.tbl.dc-grid td{display:block;min-width:0;padding:0;border:0;position:static;box-shadow:none;background:none;text-align:center}
+  #dc-grid>.tbl.dc-grid td.num{display:none}
+  #dc-grid>.tbl.dc-grid td:nth-child(2){grid-column:1/-1;text-align:left;font-weight:600;min-width:0}
+  #dc-grid .dc-no{display:inline}
+  #dc-grid>.tbl.dc-grid td[data-l]::before{content:attr(data-l);display:block;font-size:11px;line-height:1.2;color:var(--ink-500);margin-bottom:2px;overflow-wrap:anywhere}
+  #dc-grid .dc-cell{width:100%;min-width:0;height:44px}
+  #dc-grid>.tbl.dc-grid td.dc-notec{grid-column:1/-1}
+  #dc-grid .dc-note{width:100%;min-width:0;height:40px}
+  #dc-grid>.tbl.dc-grid td:last-child{grid-column:1/-1;text-align:left}
+  #dc-grid>.tbl.dc-grid td:last-child:empty{display:none}
+  #dc-sum{position:sticky;bottom:0;z-index:3;margin:0!important;box-shadow:0 -4px 8px rgba(0,0,0,.06)}
+  #dc-allpass,#dc-clear{min-height:44px}
+}
+/* แผนที่บ้านนักเรียน (care → เยี่ยมบ้าน, 11 Dec 2026): own stacking context so Leaflet's panes stay under dialogs / the top bar */
+.hm-map{position:relative;z-index:0;isolation:isolate;height:min(60vh,520px);border-radius:12px;overflow:hidden;border:1px solid var(--line,#e2e8f0);background:#eef2f7;margin:10px 0}
+.hm-pick{height:300px}
+.hm-legend{display:flex;flex-wrap:wrap;gap:6px}
+.hm-pin{background:none;border:0}
+.hm-pop{display:grid;gap:6px;min-width:210px;font-family:inherit}
+.hm-acts{display:flex;flex-wrap:wrap;gap:6px}
+.hm-acts .btn{min-height:40px}
+.hm-acts a.btn{color:#fff;text-decoration:none}
+.hm-nopin .list-row{gap:8px;flex-wrap:wrap}
+@media (max-width:640px){.hm-map{height:52vh}.hm-pick{height:240px}.hm-acts .btn{min-height:44px}}
+/* แผนเยี่ยมบ้าน (11 Dec 2026) */
+/* home map dashboard (11 Dec 2026): cards, tools over the map on wide screens, above it on phones; right-side tool column */
+.hm-stats{margin:10px 0 4px}
+.hm-stage{position:relative}
+.hm-mapwrap{position:relative}
+.hm-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.hm-tools .select{width:auto;max-width:100%;min-height:40px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-search{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;padding:0 10px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-search .input{border:0;box-shadow:none;padding-left:0;min-height:40px;background:transparent;min-width:0}
+.hm-seg{display:inline-flex;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;padding:3px;gap:2px;box-shadow:0 1px 4px rgba(8,33,51,.12)}
+.hm-seg button{border:0;background:none;border-radius:8px;min-height:34px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink-700,#334155);cursor:pointer}
+.hm-seg button[aria-pressed=true]{background:#111770;color:#fff}
+.hm-side{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;gap:8px}
+.hm-tool{width:40px;height:40px;display:grid;place-items:center;background:#fff;border:1px solid var(--ink-200,#e2e8f0);border-radius:10px;box-shadow:0 1px 4px rgba(8,33,51,.18);cursor:pointer;color:#111770}
+.hm-tool[aria-pressed=true]{background:#111770;color:#fff}
+.hm-tool:disabled{opacity:.5}
+.hm-stage.is3d .hm-2d,.hm-stage.is3d .hm-seg,.hm-stage.is3d .hm-search,.hm-stage.is3d [data-hm-st]{display:none}
+.leaflet-tooltip.hm-school-lbl{background:#111770;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.leaflet-tooltip.hm-school-lbl::before{display:none}
+.leaflet-tooltip.hm-lbl{background:#fff;border:0;border-radius:6px;padding:1px 6px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.hm-stage.hm-full{position:fixed;inset:0;z-index:90;background:#fff;padding:8px;display:flex;flex-direction:column}
+.hm-stage.hm-full .hm-mapwrap{flex:1;min-height:0}
+.hm-stage.hm-full .hm-map{height:100%;margin:0}
+body.hm-fs{overflow:hidden}
+body.hm-fs .fb{display:none}
+@media (min-width:900px){
+  .hm-stage>.hm-tools{position:absolute;top:20px;left:56px;right:62px;z-index:2;margin:0;pointer-events:none}
+  .hm-stage>.hm-tools>*{pointer-events:auto}
+  .hm-stage.hm-full>.hm-tools{top:18px;left:64px}
+}
+@media (max-width:640px){.hm-tool{width:44px;height:44px}.hm-seg button{min-height:38px}.hm-tools .select,.hm-search .input{min-height:44px}}
+.hm-plans{display:grid;gap:10px;margin:12px 0}
+.hm-plan{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px;display:grid;gap:6px;min-width:0}
+.hm-plan-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hm-stops{margin:0;padding-left:22px;overflow-wrap:anywhere}
+.hm-pickl{display:grid;gap:4px;max-height:46vh;overflow:auto;border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:6px}
+.hm-chk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;padding:2px 6px;overflow-wrap:anywhere}
+.hm-chk input{width:20px;height:20px}
+.hm-num{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#111770;color:#fff;font:700 13px/1 sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.hm-num.done{background:#16a34a}
+
+/* ---------- Design refresh (11 Dec 2026, user: "ใช้ skill ui-ux-pro-max ปรับหน้าตาทั้งเว็บ"): Minimalism & Swiss app shell,
+   school navy / red and Kanit / Sarabun kept. Rules applied: body 16 px, muted text ≥ 4.5:1, visible focus outline on every control,
+   hover feedback 150–300 ms, cursor on everything clickable, softer canvas / lines / shadows, reduced motion respected. ---------- */
+:root{--ink-400:#64707E;--bg-app:#F4F6FB;--line:#E3E7EF;--line-soft:#EEF1F6;--radius-sm:8px;--radius-md:10px;--radius-lg:14px;--dur:180ms;
+--shadow-1:0 1px 2px rgba(17,23,112,.04),0 1px 3px rgba(8,33,51,.04);
+--shadow-2:0 8px 20px rgba(17,23,112,.08),0 2px 4px rgba(8,33,51,.05)}
+body{font-size:16px;background:var(--bg-app)}
+:focus-visible{outline:2px solid var(--navy-600);outline-offset:2px;box-shadow:none}
+.input:focus-visible,.select:focus-visible,.textarea:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+[data-action],[data-href],summary,[role=button],label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
+.card{border-color:var(--line)}
+.card-head{border-bottom-color:var(--line)}
+.card-head h3{font-weight:600}
+.topbar{border-bottom-color:var(--line)}
+.nav a{border-radius:var(--radius-sm);transition:background var(--dur) var(--ease-out),color var(--dur)}
+.nav a.active{background:rgba(255,255,255,.14);font-weight:500}
+.btn{transition:background var(--dur) var(--ease-out),border-color var(--dur),color var(--dur),box-shadow var(--dur)}
+.btn.primary,.btn.accent,.btn.blue,.btn.green,.btn.amber{box-shadow:0 1px 2px rgba(8,33,51,.14)}
+.btn.primary:hover,.btn.accent:hover,.btn.blue:hover,.btn.green:hover,.btn.amber:hover{box-shadow:0 4px 12px rgba(8,33,51,.18)}
+.btn.secondary{border-color:var(--line)}
+.icon-btn{transition:background var(--dur)}
+a.stat.link{transition:box-shadow var(--dur),border-color var(--dur),transform var(--dur)}
+a.stat.link:hover{border-color:var(--navy-300);box-shadow:var(--shadow-2);transform:translateY(-2px)}
+.stat .ic{width:38px;height:38px;border-radius:var(--radius-md)}
+.stat .val{letter-spacing:-.01em}
+.tbl th{background:#F7F8FC;border-bottom-color:var(--line)}
+.tbl td{border-bottom-color:var(--line-soft)}
+.tbl tbody tr td{transition:background var(--dur)}
+.tabs{box-shadow:inset 0 -1px 0 var(--line)}
+.tabs button{transition:color var(--dur),border-color var(--dur)}
+.tabs button.on{font-weight:600}
+.chip{border-color:var(--line);transition:background var(--dur),border-color var(--dur)}
+.chip:hover{border-color:var(--navy-300)}
+.input,.select,.textarea{border-color:#CDD3DD;transition:border-color var(--dur),box-shadow var(--dur)}
+.input:hover:not(:focus):not(:disabled),.select:hover:not(:focus):not(:disabled),.textarea:hover:not(:focus):not(:disabled){border-color:var(--navy-300)}
+.list-row{border-bottom-color:var(--line-soft)}
+.notice{border-radius:var(--radius-md)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}a.stat.link:hover{transform:none}}
+
+/* ---------- Phone app look (11 Dec 2026, user's three app mock-ups, chose "พื้นสว่าง สีโรงเรียน" + bottom bar + teacher home):
+   bottom tab bar with a raised round menu button, app-style home header. Since the same day also tablets (block below); computers unchanged. ---------- */
+.tabbar,.m-home{display:none}
+@media (max-width:820px),(max-width:1180px) and (hover:none) and (pointer:coarse){
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);
+    box-shadow:0 -4px 16px rgba(17,23,112,.06);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar a,.tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;border:0;background:none;
+    color:var(--ink-500);font:500 12px var(--font-display);text-decoration:none;padding:0;cursor:pointer;border-radius:var(--radius-md);transition:color var(--dur)}
+  .tabbar svg{width:22px;height:22px}
+  .tabbar a.on{color:var(--navy-800)}
+  .tabbar a.on::before{content:"";position:absolute;top:-6px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--red-700)}
+  .tabbar .tb-main{color:var(--navy-800)}
+  .tabbar .tb-main svg{width:52px;height:52px;padding:14px;margin-top:-22px;border-radius:50%;background:linear-gradient(135deg,var(--navy-700),var(--navy-900));color:#fff;
+    box-shadow:0 6px 16px rgba(17,23,112,.35),0 0 0 4px #fff}
+  .tabbar .bell-n:empty{display:none}
+  .tabbar .bell-n{position:absolute;top:0;left:calc(50% + 4px);right:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--red-700);color:#fff;font:600 11px/18px var(--font-display);text-align:center}
+  .topbar .menu-btn,.topbar .bell-btn,.topbar .home-btn{display:none!important}
+  body:has(>.shell:not([hidden])) .content{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body:has(>.shell:not([hidden])):has(>.fb) .content{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+  body:has(>.shell:not([hidden])) .fb{bottom:calc(76px + env(safe-area-inset-bottom))}
+  body:has(>.shell:not([hidden])) .update-bar{bottom:calc(80px + env(safe-area-inset-bottom))}
+  .m-home{display:grid;gap:14px}
+  .m-home+.page-head{display:none}
+  .m-greet{display:grid;gap:2px}
+  .m-greet h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+  .m-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;cursor:pointer;color:#fff;font:inherit;
+    padding:18px 18px;border-radius:18px;background:radial-gradient(120% 140% at 100% 0%,rgba(199,14,20,.55) 0%,rgba(199,14,20,0) 55%),linear-gradient(135deg,var(--navy-700),var(--navy-900));
+    box-shadow:0 10px 24px rgba(17,23,112,.25)}
+  .m-hero-l{display:grid;gap:2px;min-width:0}
+  .m-hero-k{font:500 14px var(--font-display);opacity:.85}
+  .m-hero-n{font:500 16px var(--font-display)}.m-hero-n b{font:600 34px/1.1 var(--font-display);margin-right:4px}
+  .m-hero-t{font-size:13px;opacity:.85}
+  .m-hero-ic{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+  .m-sec h3{font-size:16px;font-weight:600}
+  .m-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
+  .m-quick button{border:0;background:none;padding:0;cursor:pointer}
+  .m-quick a,.m-quick button{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink-700);font:500 12px/1.3 var(--font-display);text-align:center;text-decoration:none;min-width:0;overflow-wrap:anywhere}
+  .m-q-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);color:var(--navy-800);box-shadow:var(--shadow-1);transition:transform var(--dur),box-shadow var(--dur)}
+  .m-quick a:active .m-q-ic,.m-quick button:active .m-q-ic{transform:scale(.94)}
+  .m-quick>:nth-child(4n+2) .m-q-ic{color:var(--red-700)}.m-quick>:nth-child(4n+3) .m-q-ic{color:var(--green-600)}.m-quick>:nth-child(4n) .m-q-ic{color:var(--blue-600)}
+  .pv:has(>.pv-tabbar) .pv-main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .pv-mhome .m-hero{text-decoration:none}
+  .pv-tabbar{z-index:40}
+}
+/* tablets (user, 11 Dec 2026: "ทำหน้าแท็บเล็ตเป็นแบบแอปด้วย"): the same app look up to 820 px, and up to 1180 px on touch screens
+   (iPad landscape) where the side menu becomes the drawer of the round button; wider bar items, more shortcuts per row */
+@media (min-width:821px) and (max-width:1180px) and (hover:none) and (pointer:coarse){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;left:0;top:0;width:var(--sidebar-w);z-index:60;transform:translateX(-100%);transition:transform .26s var(--ease-out)}
+  .shell.nav-open .sidebar{transform:none;box-shadow:var(--shadow-3)}
+  .shell.nav-open .nav-scrim{display:block}
+  .nav-scrim{display:none;position:fixed;inset:0;background:rgba(8,33,51,.45);z-index:50}
+}
+@media (min-width:641px) and (max-width:820px),(min-width:641px) and (max-width:1180px) and (hover:none) and (pointer:coarse){
+  .tabbar{padding-left:max(4px,calc((100% - 600px) / 2));padding-right:max(4px,calc((100% - 600px) / 2))}
+  .tabbar a,.tabbar button{font-size:13px}
+  .m-home{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start;column-gap:20px}
+  .m-greet{grid-column:1/-1}
+  .m-sec{display:none}
+  .m-quick{grid-template-columns:repeat(4,minmax(0,1fr));align-content:center}
+  .m-hero{padding:22px 24px}
+  .pv-mhome{grid-template-columns:minmax(0,1fr)}
+  .pv-mhome .m-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media print{.tabbar,.m-home{display:none!important}}
+/* student page (user, 11 Dec 2026): name card on top, one score card in the hero look (tap = window), shortcut icons — every width */
+.pv .m-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;cursor:pointer;color:#fff;font:inherit;
+  padding:18px 20px;border-radius:18px;background:radial-gradient(120% 140% at 100% 0%,rgba(199,14,20,.55) 0%,rgba(199,14,20,0) 55%),linear-gradient(135deg,var(--navy-700),var(--navy-900));
+  box-shadow:0 10px 24px rgba(17,23,112,.25)}
+.pv .m-hero-l{display:grid;gap:2px;min-width:0}
+.pv .m-hero-k{font:500 14px var(--font-display);opacity:.85}
+.pv .m-hero-n{font:500 16px var(--font-display)}.pv .m-hero-n b{font:600 34px/1.1 var(--font-display);margin-right:4px}
+.pv .m-hero-t{font-size:13px;opacity:.85}
+.pv .m-hero-ic{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.pv .pv-quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:12px 8px}
+.pv .pv-quick button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;color:var(--ink-700);font:500 12px/1.3 var(--font-display);text-align:center;min-width:0;overflow-wrap:anywhere}
+.pv .pv-quick .m-q-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);color:var(--navy-800);box-shadow:var(--shadow-1);transition:transform var(--dur)}
+.pv .pv-quick button:active .m-q-ic{transform:scale(.94)}
+.pv .pv-quick>:nth-child(4n+2) .m-q-ic{color:var(--red-700)}.pv .pv-quick>:nth-child(4n+3) .m-q-ic{color:var(--green-600)}.pv .pv-quick>:nth-child(4n) .m-q-ic{color:var(--blue-600)}
+.pv-win{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media print{.pv .pv-quick{display:none}}
+
+/* ---- กิจกรรมหน้าเสาธง (flag.js, 11 Dec 2026): status colours green มา / red ไม่มา / amber ลา / blue ไปราชการ / grey ยังไม่บันทึก ---- */
+.fg-present{--fg:#15803d;--fg-bg:#dcfce7}.fg-absent{--fg:#b91c1c;--fg-bg:#fee2e2}.fg-leave{--fg:#a16207;--fg-bg:#fef3c7}.fg-official{--fg:#1d4ed8;--fg-bg:#dbeafe}
+.badge.fg-present,.badge.fg-absent,.badge.fg-leave,.badge.fg-official{background:var(--fg-bg);color:var(--fg)}
+.fg-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fg-bar .field-inline{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.fg-views,.fg-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fg-title{font-weight:600;min-width:0}
+.fg-sum{position:sticky;top:var(--topbar-h);z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:#fff}
+.fg-chip{display:inline-flex;gap:4px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--fg-bg,#eef1f6);color:var(--fg,var(--ink-700,#374151));font-size:14px}
+.fg-chip.fg-pct{background:var(--navy,#111770);color:#fff}
+.fg-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 10px}
+.fg-list{display:flex;flex-direction:column;gap:8px}
+.fg-row{display:grid;grid-template-columns:minmax(160px,1.2fr) auto minmax(140px,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ink-200,#e3e7ef);border-radius:10px}
+.fg-name{min-width:0;overflow-wrap:anywhere;font-weight:500}
+.fg-room{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:400;color:var(--ink-500,#64707e);margin-top:2px}
+.fg-seg{display:flex;gap:4px;flex-wrap:wrap}
+.fg-b{min-height:40px;min-width:64px;padding:0 10px;border:1px solid var(--ink-200,#e3e7ef);background:#fff;border-radius:8px;font:inherit;cursor:pointer;color:var(--ink-700,#374151)}
+.fg-b.on{background:var(--fg);border-color:var(--fg);color:#fff;font-weight:600}
+.fg-add{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.fg-add .input{flex:1;min-width:0}
+.fg-legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;font-size:14px}
+.fg-legend span{display:inline-flex;align-items:center;gap:6px}
+.fg-sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--fg-bg);border:2px solid var(--fg)}
+.fg-sw.fg-none,.fg-day.fg-none{--fg:#9ca3af;--fg-bg:#e5e7eb}.fg-sw.fg-rec,.fg-day.fg-rec{--fg:#64748b;--fg-bg:#f8fafc}
+.fg-sw.fg-hol,.fg-day.fg-hol{--fg:#a78bfa;--fg-bg:#f5f3ff;background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(167,139,250,.18) 6px 8px)}
+.fg-rep{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.fg-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.fg-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.fg-dow{text-align:center;font-size:13px;color:var(--ink-500,#6b7280);padding-bottom:2px}
+.fg-day{width:100%;min-height:56px;border-radius:10px;border:2px solid var(--fg,transparent);background:var(--fg-bg,#fff);color:var(--fg,var(--ink-500,#6b7280));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;cursor:pointer;padding:4px 2px}
+.fg-day.fg-wk{background:transparent;border-color:transparent;color:var(--ink-400,#9ca3af)}
+.fg-day:disabled{cursor:default;opacity:.45}
+.fg-day.fg-today{box-shadow:0 0 0 2px var(--navy,#111770)}
+.fg-dn{font-weight:600;font-size:16px}.fg-dl{font-size:12px;line-height:1.2;text-align:center}
+.fg-week .fg-day{min-height:88px}
+tr.fg-me td{background:#eef2ff;font-weight:600}
+.fg-set summary{cursor:pointer;list-style:none}
+.fg-time{display:inline-block;width:auto;min-width:110px}
+@media (max-width:640px){
+  .fg-row{grid-template-columns:1fr;gap:6px}
+  .fg-b{min-height:44px;flex:1 1 calc(25% - 4px);min-width:0;padding:0 2px;font-size:14px;white-space:nowrap}
+  .fg-cal{gap:4px}.fg-day{min-height:48px}.fg-cal .fg-dl{display:none}
+  .fg-week{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* ภาพรวมการเยี่ยมบ้านทั้งโรงเรียน (homemap.js schoolHtml, 11 Dec 2026) */
+.hm-school>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.hm-school>summary::-webkit-details-marker{display:none}
+.hm-school h4{margin:16px 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.hm-sch td,.hm-sch th{white-space:nowrap}
+.hm-sch tr.on td{background:#eef2ff}
+.hm-sch tr.hm-sum th{background:var(--ink-50,#f5f6fa)}
+.hm-sch td.hm-adv{white-space:normal;min-width:140px;max-width:260px}
+.hm-pct{display:flex;align-items:center;gap:8px;min-width:150px}
+.hm-bar{flex:1;height:8px;border-radius:999px;background:var(--ink-100,#eef1f6);overflow:hidden;min-width:70px}
+.hm-bar i{display:block;height:100%;border-radius:999px;background:#16a34a}
+.hm-bar i.mid{background:#d97706}.hm-bar i.low{background:#dc2626}
+.t-red{color:#b91c1c}
+@media (max-width:640px){
+  #hm-school .tbl-wrap>.tbl.hm-sch>tbody>tr>td,#hm-school .tbl-wrap>.tbl.hm-sch>tbody>tr>th,#hm-school .tbl-wrap>.tbl.hm-sch>thead>tr>th{min-width:0;padding:8px 6px}
+  #hm-school .hm-sch .hm-x{display:none}
+  #hm-school .hm-pct{min-width:0}
+  #hm-school .hm-bar{display:none}
+}
+.input.lf-file{height:auto;min-height:44px;padding:8px 10px;font-size:16px}
+
+/* page-head buttons on phones (11 Dec 2026, user: "ทำปุ่มบนมือถือให้กะทัดรัดขึ้น"): 2 per row, smaller text, still 44 px tall */
+@media (max-width:640px){
+  .page-head.acts-only .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+  .page-head.acts-only .actions .btn{height:auto;min-height:44px;padding:4px 8px;gap:6px;font-size:13px;line-height:1.2;white-space:normal;text-align:left;justify-content:flex-start;min-width:0}
+  .page-head.acts-only .actions .btn svg{width:16px;height:16px;flex:none}
+}
+
+/* บันทึกเยี่ยมบ้าน 6 ขั้น (11 Dec 2026) */
+.vw-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.vw-step{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 8px;border:1px solid var(--line,#E3E7EF);border-radius:10px;background:var(--white);font:500 13px var(--font-display);color:var(--ink-500,#64707E);cursor:pointer;text-align:left;min-width:0}
+.vw-step b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#EEF1F6;font-size:12px}
+.vw-step span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vw-step.on{border-color:var(--navy-700,#111770);color:var(--navy-700,#111770);background:#EEF0FB}
+.vw-step.on b{background:var(--navy-700,#111770);color:#fff}
+.vw-step.done b{background:#2E7D32;color:#fff}
+.vw-nav{display:flex;gap:8px;margin-left:auto}
+.dialog-foot:has(.vw-nav){flex-wrap:wrap}
+.st-tel .btn{white-space:normal;height:auto;min-height:36px;text-align:left}
+.vw-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.vw-thumbs img{width:72px;height:54px;object-fit:cover;border-radius:6px}
+@media (max-width:640px){
+  .vw-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dialog-foot:has(.vw-nav) .btn{min-height:44px;padding-inline:12px}
+}
+
+/* home map round 2 (11 Dec 2026): student detail window + navigation choice */
+.hm-navbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.hm-navbtns .btn{min-height:48px;justify-content:center;white-space:normal;text-align:center}
+.hm-kv th{width:38%;text-align:left;font-weight:600;color:var(--ink-500);vertical-align:top}
+.hm-dtabs{margin-bottom:10px}
+.hm-dtabs button{min-height:44px}
+.hm-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hm-gal figure{margin:0}
+.hm-gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--ink-50)}
+@media (max-width:640px){.hm-dtabs button{padding:10px 8px;font-size:14px}.hm-navbtns{grid-template-columns:1fr}.hm-gal{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-kv th{width:42%}}
+
+/* รายงานเยี่ยมบ้าน 11 แบบ (11 Dec 2026) */
+.vr-wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+.vr-types .card-body{display:flex;flex-direction:column;gap:6px}
+.vr-type{display:flex;gap:10px;align-items:flex-start;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--white);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.vr-type span{display:flex;flex-direction:column;min-width:0}
+.vr-type small{color:var(--ink-500);font-size:12px}
+.vr-type.on{border-color:var(--navy-700);background:var(--navy-50)}
+.vr-type.on b{color:var(--navy-700)}
+.vr-acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.vr-acts .btn{min-height:44px}
+.vr-prev{margin-top:12px}
+.vr-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vr-pics img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.vr-chart{max-width:520px}
+@media (max-width:900px){.vr-wrap{grid-template-columns:1fr}.vr-types .card-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.vr-types .card-body{grid-template-columns:1fr}}
+
+/* คลังรูปภาพเยี่ยมบ้าน (11 Dec 2026) */
+.vg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
+.vg-tile{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white)}
+.vg-pic{display:block;width:100%;padding:0;border:0;background:var(--ink-50);cursor:zoom-in}
+.vg-pic img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.vg-tile figcaption{display:flex;flex-direction:column;gap:2px;padding:8px 10px}
+.vg-name{border:0;background:none;padding:0;text-align:left;font:600 14px var(--font-display);color:var(--navy-700);cursor:pointer;min-height:24px;overflow-wrap:anywhere}
+@media (max-width:640px){.vg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* search results (12 Dec 2026): the whole row opens the student, the phone pill sits above that link and calls */
+.sr-row{position:relative}
+.sr-row:hover{background:var(--navy-50)}
+.sr-row .sr-link{color:inherit;text-decoration:none}
+.sr-row .sr-link::after{content:"";position:absolute;inset:0}
+.sr-tel{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+td>.sr-tel{margin-top:0}
+.sr-row .tel-link{position:relative;z-index:1}
+
+/* ผู้ช่วยเฝ้าระวัง (12 Dec 2026) */
+.wt-note{display:flex;gap:6px;align-items:flex-start;padding:8px 16px 0}
+.wt-tip{display:flex;gap:4px;align-items:flex-start;margin-top:4px;color:var(--amber-700,#b45309)}
+.wt-tip svg{flex:none;margin-top:2px}
+.wt-chips{flex-wrap:wrap;gap:4px;margin-top:4px}

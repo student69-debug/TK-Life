@@ -21,6 +21,7 @@
   const q = (t) => { const p = { select: () => p, order: () => p, limit: () => p, eq: () => p,
     maybeSingle: () => Promise.resolve({ data: rows[t], error: null }), then: (f) => Promise.resolve({ data: rows[t], error: null }).then(f) }; return p; };
   const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140 } : null,
+    parent_view: { students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null }] },
     ol_my_class: [{ name: 'เด็กชายทดสอบ', g: 2, r: 9, url: 'https://line.me/R/ti/g/abcdef' }] };
   window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: null }),
     auth: { getSession: () => Promise.resolve({ data: { session: as === 'signin' ? null : { user: { id: 'u1' } } } }), onAuthStateChange() {} } }) };
