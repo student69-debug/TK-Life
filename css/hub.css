@@ -6,7 +6,7 @@ body{background:linear-gradient(180deg,#EEF4FD 0,#F7F9FC 320px)}
 .hub-card form{text-align:left;margin:16px auto 0}
 .hub-card .notice{margin-top:12px;text-align:left}
 .hub-card p.small{text-align:center;margin:0}
-.hub-logo{display:block;margin:0 auto 6px;width:200px;max-width:60%;height:auto}
+.hub-logo{mix-blend-mode:multiply;display:block;margin:0 auto 6px;width:200px;max-width:60%;height:auto}
 .si-tabs{display:flex;margin:16px 0 0}
 .si-tabs button{flex:1;justify-content:center;min-height:44px}
 
