@@ -263,7 +263,7 @@
     const hub = $('#hub');
     const [lines] = await Promise.all([rpc('ol_my_class').catch(() => []), loadSL()]);
     // Student Life's gate(html) fills its #gate element (parent.js binds everything inside #gate), so the page goes in a #gate inside #hub
-    return Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub, lines); UI.refreshIcons(); });
+    return Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub, lines); UI.refreshIcons(); if (window.AcadNews) AcadNews.mount(hub, sb); });
   }
 
   /* ---- start ---- */

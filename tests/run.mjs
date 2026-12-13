@@ -17,6 +17,7 @@ ctx.window.supabase = { createClient: () => ({ auth: { getSession: () => never, 
 ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(new URL('../js/acadnews.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
 const { deptOf, noticeHref, okLine, findIn, menuHref } = ctx.Hub._test;
 let n = 0;
@@ -62,4 +63,10 @@ t('menu search: every department, Thai letters, safe links', () => {
   assert.equal(menuHref(['academic', 'หน้าแรก THK-Academic', '']), './', 'a department home comes back to the hub');
 });
 
+t('academic news slider: escaped, one slide per news, pinned label', () => {
+  const h = ctx.AcadNews._test.html([{ id: 'a"1', title: '<b>x</b>', pinned: true, at: '2026-12-13T01:00:00Z', by_name: 'ครู<script>', files: [{ path: 'a/1.jpg', type: 'jpg' }] }, { id: 'b', title: 'y', at: 'x', files: null }]);
+  assert.ok(!h.includes('<b>x</b>') && !h.includes('<script>') && !h.includes('a"1'));
+  assert.equal((h.match(/class="hs-slide"/g) || []).length, 2);
+  assert.ok(h.includes('ประกาศสำคัญ') && h.includes('data-an="a/1.jpg"') && !h.includes(' one"'));
+});
 console.log(`\n${n} passed`);

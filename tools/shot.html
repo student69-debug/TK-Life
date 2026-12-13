@@ -18,6 +18,8 @@
     notices: [{ id: 1, title: 'ขออนุญาตออกนอกโรงเรียน', body: 'มีคำขอรอคุณอนุมัติ 2 รายการ', url: '#/apps/leave?tab=list', at: ago(1) },
       { id: 2, title: 'แจ้งซ่อม: งานใหม่', body: 'ห้อง 321 แอร์ไม่เย็น', url: '#/repair', at: ago(3) },
       { id: 3, title: 'ห้องพยาบาล', body: 'นักเรียนในที่ปรึกษาเข้าห้องพยาบาล แตะเพื่อดูรายละเอียด', url: '#/apps/nurse?tab=records', at: ago(20) }],
+    acad_news: [{ id: 'n1', title: 'ประกาศตารางสอบปลายภาคเรียนที่ 2/2569 ชั้น ม.1–ม.6 (ทดสอบหัวข้อยาวมากเพื่อดูการตัดบรรทัด)', body: 'สอบวันที่ 1–5 มี.ค. 2570', files: [{ path: 'n1/a.pdf', type: 'pdf', name: 'ตาราง.pdf' }], pinned: true, at: ago(2), by_name: 'ครูวิชาการ' },
+      { id: 'n2', title: 'กิจกรรมวันวิทยาศาสตร์', body: 'รายละเอียด', files: [], pinned: false, at: ago(30), by_name: 'ครูวิทย์' }],
     acad_notices: [{ id: 9, title: 'นิเทศห้องเรียน', body: 'ห้อง 214 มีเรื่องที่ต้องปรับปรุง', url: '#/sv/abc', at: ago(2) }],
   };
   const q = (t) => { const p = { select: () => p, order: () => p, limit: () => p, eq: () => p,
@@ -44,6 +46,7 @@
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
   if (as === 'student') setTimeout(() => {
+    { const b = document.querySelector('[data-an-read]'); if (!b) wins.push('news:none'); else { b.click(); const d = document.querySelector('#dialog-root .dialog'); wins.push('news:' + (d ? 'open' : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : '')); document.getElementById('dialog-root').innerHTML = ''; } }
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
       const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
       b.click(); const t = document.querySelector('#dialog-root .dialog h2, #dialog-root .dialog-head h3, #dialog-root [class*=title]');
@@ -60,5 +63,6 @@
 <script src="js/ui.js"></script>
 <script src="js/push.js"></script>
 <script src="js/menus.js"></script>
+<script src="js/acadnews.js"></script>
 <script src="js/app.js"></script>
 </body></html>
