@@ -60,3 +60,4 @@ a.hub-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,42,107
 /* the sign-in box is a div, not a form: never .login (styles.css turns div.login text white for the dark loading screen) */
 .hub-box{width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
 .hub-box .btn{width:100%}
+.auth-form .input-ic .eye{width:44px;height:44px;right:1px;place-items:center}.auth-form .input-ic:has(.eye) .input{padding-right:48px}
