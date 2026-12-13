@@ -21,6 +21,18 @@ Written 13 Dec 2026 by the THK-Academic session. UI text is Thai; notes are Engl
   2. Staff tile counts = unread rows of the shared inbox `public.notices` (own rows, RLS "own"), split by url: `#/repair…` → บริหารทั่วไป; `#/sv…`, `#/tt…`, `#/sub…`, `#/admins`, `#/academic…` (same regex as push_notify's academic routing) → วิชาการ; everything else → กิจการนักเรียน. Accepted limit: waiting items a site computes in its own page (Student Life "รอคุณดำเนินการ") are not counted. Checked 13 Dec: notices has `repair` urls (112) and Student Life urls; no academic-url rows yet.
   3. Student pages of each site stay where they are; the hub links to them (Student Life student page = `…/Student-Affairs---Thk/#/parent`) + shows hub cards. No copying of other sites' pages.
 
+## The hub's job (owner, 13 Dec 2026 — the rule for every future change)
+
+"เว็บเรามีหน้ารับคำสั่งจากฝ่ายต่างมารวมที่หน้าสำหรับนักเรียน คือถ้าฝ่ายไหนเขาบอกว่า ให้เอาฟังก์ชั่นมาแสดงในหน้านักเรียน เราก็มีหน้าที่เอามาแสดงในหน้านักเรียนก็พอ"
+- TK SchoolHub only SHOWS on the student page what a department asks for. It never decides content, never builds a department's
+  function itself, never keeps a copy of a department's data or rights, and never edits a department's code.
+- A department hands over one of these, and the hub shows it in place (no jump to the department's site):
+  1. a page module like Student Life's `window.Parent.render(gate)` (script list read from the department's live index.html), or
+  2. a database function for role parent that returns what to show (like `ol_my_class()` → the LINE shortcut).
+  Rights stay in the department's database functions / RLS; the hub adds no rights.
+- When a department's request arrives: ask which of the two it is (and its names), add it to `studentPage()` / `dress()`,
+  check 375 / 768 / 1280, and note it here under "What exists" with the department's contract (names the hub depends on).
+
 ## Still open — ask the owner before building
 
 1. **Name — DECIDED 13 Dec 2026: "TK SchoolHub"** (owner sent the logo: blue people around a house, yellow shield + star, word mark "TK School" navy + "Hub" blue; original = `TK SchoolHub logo update.png` in this folder, 1.1 MB — make small icons / webp from it, don't ship the original). Colours from the logo: navy ≈ #0B2A6B, blue ≈ #1A6FD8, yellow ≈ #F5B301, red accent ≈ #E8392F (picked by eye, not measured). Still open: repo / address name (proposed `TK-SchoolHub` → student69-debug.github.io/TK-SchoolHub/); the local folder stays THK-Student unless the owner says otherwise.
