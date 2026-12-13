@@ -28,7 +28,7 @@
   setTimeout(() => {
     const w = document.documentElement.clientWidth, over = [...document.querySelectorAll('#hub *')].filter((e) => e.getBoundingClientRect().right > w + 1);
     const small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44);
-    document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;
+    document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); return i ? 'input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;
   }, 2500);
 </script>
 <script src="js/ui.js"></script>
