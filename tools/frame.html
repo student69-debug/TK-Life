@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><body style="margin:0"><pre id="out"></pre>
+<!-- headless Chrome is at least ~500 px wide: shot.html runs in a frame of ?w= px -->
+<script>
+const p = new URLSearchParams(location.search), f = document.createElement('iframe');
+f.style.cssText = `width:${p.get('w')}px;height:1300px;border:0`; f.src = 'shot.html?as=' + p.get('as');
+document.body.appendChild(f);
+setTimeout(() => { document.getElementById('out').textContent = f.contentDocument.getElementById('out').textContent; }, 4000);
+</script></body></html>

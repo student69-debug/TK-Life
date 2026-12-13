@@ -1,0 +1,43 @@
+// node tests/run.mjs — pure helpers of js/app.js (no browser, no database)
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const never = new Promise(() => {});
+const ctx = {
+  console, setInterval: () => 0, setTimeout,
+  document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] },
+  localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
+  SA_CONFIG: { supabaseUrl: 'x', supabaseKey: 'y' },
+  UI: { esc: (s) => String(s), icon: () => '' },
+};
+ctx.window = ctx;
+ctx.window.supabase = { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} } }) };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
+const { deptOf, noticeHref, okLine } = ctx.Hub._test;
+let n = 0;
+const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+t('deptOf: academic inbox, repair urls, the rest = student affairs', () => {
+  assert.equal(deptOf({ src: 'academic', url: '#/sv/1' }), 'academic');
+  assert.equal(deptOf({ url: '#/repair' }), 'general');
+  assert.equal(deptOf({ url: '#/apps/leave?tab=list' }), 'life');
+  assert.equal(deptOf({ url: null }), 'life');
+});
+t('noticeHref: only #/ routes, always inside the department site', () => {
+  assert.equal(noticeHref({ url: '#/apps/nurse?tab=ack' }), '../Student-Affairs---Thk/#/apps/nurse?tab=ack');
+  assert.equal(noticeHref({ src: 'academic', url: '#/sv/abc-1' }), '../THK-Academic/#/sv/abc-1');
+  assert.equal(noticeHref({ url: '#/repair' }), '../THK-Repair/');
+  assert.equal(noticeHref({ url: 'javascript:alert(1)' }), '../Student-Affairs---Thk/');
+  assert.equal(noticeHref({ url: '#/x"><script>' }), '../Student-Affairs---Thk/');
+  assert.equal(noticeHref({ url: 'https://evil.example/' }), '../Student-Affairs---Thk/');
+});
+t('okLine: https only, no quotes / spaces', () => {
+  assert.ok(okLine('https://line.me/R/ti/g/abc'));
+  assert.ok(!okLine('javascript:alert(1)'));
+  assert.ok(!okLine('http://line.me/x'));
+  assert.ok(!okLine('https://a" onclick="x'));
+  assert.ok(!okLine(null));
+});
+console.log(`\n${n} passed`);
