@@ -62,7 +62,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213h" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213i" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -75,7 +75,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213h" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213i" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -155,7 +155,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213h" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213i" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
   const noticeRow = (n) => { const d = dept(deptOf(n)); return `<a class="hub-n" href="${esc(noticeHref(n))}"><span class="badge hub-b-${d.id}">${esc(d.name)}</span><span class="grow"><b>${esc(n.title)}</b>${n.body ? ` · ${esc(n.body)}` : ''}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`; };
@@ -207,23 +207,20 @@
     </section>`;
   }
   async function studentPage(p) {
-    const [cls, view, ln] = await Promise.all([
+    const [cls, view] = await Promise.all([
       rpc('ol_my_class').catch(() => []),
       rpc('parent_view').catch(() => null),
-      sb.from('notices').select('id,title,body,url,at').order('at', { ascending: false }).limit(5),
     ]);
     const lines = cls || [], kids = (view && view.students) || [];
     const lineOf = (c) => (lines.find((k) => String(k.g) === String(c.grade) && String(k.r) === String(c.room)) || {}).url;
-    const news = (ln.data || []).filter((n) => deptOf(n) === 'life');
     const firstLine = lines.map((k) => k.url).find(okLine);
     const body = kids.length ? kids.map((c, i) => childHtml(c, lineOf(c), i === 0)).join('')
       : `<div class="card"><div class="card-body">${UI.empty('ไม่พบข้อมูลนักเรียนของบัญชีนี้', 'school')}<a class="btn primary hub-go" href="${SL}">${icon('arrow-right', 'i16')}ไปหน้านักเรียนของ Student Life</a></div></div>`;
     const t = (href, ic, label, cls, ext) => `<a href="${esc(href)}" class="${cls || ''}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#hub').innerHTML = `<div class="pv">
-      <header class="pv-top"><div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261213h" alt=""></div><div><b>TK SCHOOLHUB</b><span>นักเรียน / ผู้ปกครอง</span></div></div>
+      <header class="pv-top"><div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261213i" alt=""></div><div><b>TK SCHOOLHUB</b><span>นักเรียน / ผู้ปกครอง</span></div></div>
         <button type="button" class="btn ghost" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button></header>
       <main class="pv-main">${body}
-        ${news.length ? `<section class="card hub-sec hub-t-life"><div class="card-head"><h3><span class="hub-ic">${icon('bell')}</span>ข่าวจากฝ่ายกิจการนักเรียน</h3></div><div class="card-body hub-list">${news.map(noticeRow).join('')}</div></section>` : ''}
       </main>
       <nav class="tabbar pv-tabbar" aria-label="เมนูด่วน">${t('#', 'house', 'หน้าแรก', 'on')}${t(SL, 'award', 'คะแนน')}<a href="${SL}" class="tb-main">${icon('door-open')}<span>ขอออก</span></a>${t(SL, 'package-search', 'ของหาย')}${firstLine ? t(firstLine, 'message-circle', 'กลุ่ม LINE', '', true) : t(SL, 'heart-handshake', 'ดูแลช่วยเหลือ')}</nav></div>`;
     UI.refreshIcons();
