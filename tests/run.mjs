@@ -69,4 +69,10 @@ t('academic news slider: escaped, one slide per news, pinned label', () => {
   assert.equal((h.match(/class="hs-slide"/g) || []).length, 2);
   assert.ok(h.includes('ประกาศสำคัญ') && h.includes('data-an="a/1.jpg"') && !h.includes(' one"'));
 });
+t('academic news: a picture is fetched only when its slide is shown, once', () => {
+  const src = fs.readFileSync(new URL('../js/acadnews.js', import.meta.url), 'utf8');
+  assert.match(src, /fill\(all\[i\]\)/);
+  assert.ok(!/carousel\(el\); fill\(el\)/.test(src));
+  assert.match(src, /:not\(\[data-an-on\]\)/);
+});
 console.log(`\n${n} passed`);

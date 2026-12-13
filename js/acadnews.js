@@ -33,7 +33,8 @@
     urls.set(path, p); p.catch(() => urls.delete(path));
     return p;
   }
-  const fill = (root) => root.querySelectorAll('img[data-an]').forEach((im) => file(im.dataset.an).then((u) => { im.src = u; }, () => im.remove()));
+  // each picture is asked for once, when its slide / dialog is shown (owner, 13 Dec 2026: only the slide on screen)
+  const fill = (root) => root.querySelectorAll('img[data-an]:not([data-an-on])').forEach((im) => { im.dataset.anOn = '1'; file(im.dataset.an).then((u) => { im.src = u; }, () => im.remove()); });
 
   const slide = (n) => {
     const pic = pics(n)[0];
@@ -54,6 +55,7 @@
     const show = (n) => {
       i = (n + all.length) % all.length;
       all.forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-label', `${k + 1} จาก ${all.length}`); el.inert = k !== i; });
+      fill(all[i]);
       dots.innerHTML = all.map((_, k) => `<button type="button" class="${k === i ? 'on' : ''}" aria-label="ข่าวที่ ${k + 1}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
     };
     dots.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show([...dots.children].indexOf(b)); });
@@ -91,7 +93,7 @@
     if (!list || !list.length || !(main || top) || root.querySelector('.hs.an')) return;
     if (main) main.insertAdjacentHTML('afterbegin', html(list)); else top.insertAdjacentHTML('afterend', html(list));
     const el = root.querySelector('.hs.an');
-    carousel(el); fill(el);
+    carousel(el);
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-an-read]'); if (b) { const n = list.find((x) => String(x.id) === b.dataset.anRead); if (n) read(n); } });
     UI.refreshIcons();
   }
