@@ -17,7 +17,6 @@
       { id: 2, title: 'แจ้งซ่อม: งานใหม่', body: 'ห้อง 321 แอร์ไม่เย็น', url: '#/repair', at: ago(3) },
       { id: 3, title: 'ห้องพยาบาล', body: 'นักเรียนในที่ปรึกษาเข้าห้องพยาบาล แตะเพื่อดูรายละเอียด', url: '#/apps/nurse?tab=records', at: ago(20) }],
     acad_notices: [{ id: 9, title: 'นิเทศห้องเรียน', body: 'ห้อง 214 มีเรื่องที่ต้องปรับปรุง', url: '#/sv/abc', at: ago(2) }],
-    hub_sites: [{ site: 'academic', name: 'วิชาการ', enabled: true, by_name: 'ผู้ดูแลทดสอบ' }, { site: 'general', name: 'บริหารทั่วไป', enabled: false }, { site: 'life', name: 'กิจการนักเรียน', enabled: true }],
   };
   const q = (t) => { const p = { select: () => p, order: () => p, limit: () => p, eq: () => p,
     maybeSingle: () => Promise.resolve({ data: rows[t], error: null }), then: (f) => Promise.resolve({ data: rows[t], error: null }).then(f) }; return p; };
