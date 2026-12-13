@@ -57,3 +57,10 @@ a.hub-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,42,107
 
 @media (max-width:760px){.hub-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hub-tile{min-height:130px;padding:18px 8px 14px}}
 @media (max-width:640px){.hub-main{padding:12px 12px 32px}.hub-hello{font-size:19px}.hub-me{display:none}}
+/* sign-in: Student Life's split screen (.auth in styles.css); both forms sit in one .login.auth-form box */
+.hub-f{display:flex;flex-direction:column;gap:14px}
+.hub-f[hidden]{display:none}
+.hub-f p.small{text-align:center;margin:0}
+.auth-logo img{width:150px;height:auto}
+.auth-hero-top .brand-mark{background:#fff}
+.auth-form .login-tabs button{min-height:44px}

@@ -31,28 +31,82 @@
 
   /* ---- sign-in screen ---- */
   const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-  const LOGO = '<img class="hub-logo" src="img/logo-full.png?v=20261213b" alt="TK SchoolHub" width="200" height="197">';
+  const HERO_ART = [
+    // school building
+    `<svg viewBox="0 0 600 520" fill="none"><circle cx="460" cy="90" r="58" fill="#fff" opacity=".14"/><path d="M300 112V32" stroke="#fff" stroke-opacity=".55" stroke-width="4"/><path d="M302 32h52l-12 15 12 15h-52z" fill="#C70E14" opacity=".9"/>
+      <path d="M110 220 300 112l190 108z" fill="#fff" opacity=".16"/><rect x="130" y="218" width="340" height="250" rx="6" fill="#fff" opacity=".10"/><rect x="20" y="300" width="110" height="168" rx="6" fill="#fff" opacity=".07"/><rect x="470" y="280" width="120" height="188" rx="6" fill="#fff" opacity=".07"/>
+      <circle cx="300" cy="182" r="24" fill="#fff" opacity=".3"/><path d="M300 168v15l10 7" stroke="#111770" stroke-width="4" stroke-linecap="round"/>
+      ${[0, 1, 2, 3].map((r) => [0, 1, 2, 3, 4, 5].map((c) => `<rect x="${150 + c * 52}" y="${238 + r * 46}" width="34" height="28" rx="3" fill="#fff" opacity="${(r * 6 + c) % 5 === 1 ? '.45' : '.2'}"/>`).join('')).join('')}
+      <rect x="276" y="424" width="48" height="44" rx="4" fill="#fff" opacity=".3"/><path d="M0 468h600" stroke="#fff" stroke-opacity=".25" stroke-width="3"/></svg>`,
+    // dashboard
+    `<svg viewBox="0 0 600 520" fill="none"><rect x="70" y="120" width="420" height="270" rx="18" fill="#fff" opacity=".13"/><rect x="100" y="150" width="170" height="14" rx="7" fill="#fff" opacity=".35"/>
+      ${[90, 150, 120, 200, 165].map((h, i) => `<rect x="${110 + i * 50}" y="${360 - h}" width="32" height="${h}" rx="6" fill="#fff" opacity="${i === 3 ? '.6' : '.3'}"/>`).join('')}
+      <circle cx="420" cy="260" r="48" stroke="#fff" stroke-opacity=".2" stroke-width="16"/><path d="M420 212a48 48 0 0 1 45 64" stroke="#C70E14" stroke-width="16" stroke-linecap="round" opacity=".9"/>
+      <rect x="360" y="40" width="210" height="64" rx="14" fill="#fff" opacity=".2"/><circle cx="394" cy="72" r="16" fill="#fff" opacity=".55"/><path d="m386 72 6 6 11-12" stroke="#111770" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="422" y="64" width="120" height="14" rx="7" fill="#fff" opacity=".4"/>
+      <rect x="40" y="340" width="190" height="120" rx="16" fill="#fff" opacity=".16"/><path d="M62 425c30-28 50 8 80-14s40-26 66-6" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/></svg>`,
+    // parents on the phone
+    `<svg viewBox="0 0 600 520" fill="none"><rect x="330" y="60" width="190" height="370" rx="30" fill="#fff" opacity=".14"/><rect x="350" y="96" width="150" height="90" rx="14" fill="#fff" opacity=".22"/><circle cx="425" cy="141" r="26" fill="#fff" opacity=".45"/>
+      ${[0, 1, 2].map((i) => `<rect x="350" y="${206 + i * 52}" width="150" height="38" rx="10" fill="#fff" opacity=".18"/><rect x="364" y="${219 + i * 52}" width="${[90, 70, 105][i]}" height="12" rx="6" fill="#fff" opacity=".45"/>`).join('')}
+      <path d="M190 150 270 180v70c0 52-36 86-80 100-44-14-80-48-80-100v-70z" fill="#fff" opacity=".16"/><path d="m158 248 22 22 44-48" stroke="#fff" stroke-opacity=".75" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  ];
+  // sign-in page = Student Life's split screen (css .auth / .auth-hero / .auth-side, already in styles.css); its 3 hero pictures copied below
+  const HERO_ICONS = [['heart-handshake', 'กิจการนักเรียน'], ['book-open', 'วิชาการ'], ['wrench', 'บริหารทั่วไป'], ['bell', 'แจ้งเตือนทุกฝ่าย']];
+  let heroTimer = null;
 
   function signInScreen(msg, stu) {
     stu = stu ?? ls.get('hub-si') !== 'staff';   // students are the majority: their tab first
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
-    $('#hub').innerHTML = `<div class="card hub-card">${LOGO}<div class="muted">ศูนย์รวมข่าวสารและงานของโรงเรียน ในที่เดียว</div>
-      <div class="seg si-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('user-round', 'i16')}ครู / บุคลากร</button></div>
-      ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
-      <form class="login auth-form" id="si-s" novalidate${stu ? '' : ' hidden'}>
-        <div class="field"><label>รหัสนักเรียน <span class="req">*</span></label>${field('id-card', `<input class="input" name="sid" required ${UI.numAttrs('sid')}>`)}</div>
-        <div class="field"><label>เลขประจำตัวประชาชน <span class="req">*</span></label>${field('lock', `<input class="input" name="cid" required ${UI.numAttrs('cid')}>`)}</div>
-        <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
-        <p class="muted small">ใช้รหัสเดียวกับหน้านักเรียนของ Student Life</p></form>
-      <form class="login auth-form" id="si" novalidate${stu ? ' hidden' : ''}>
-        <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
-        <div class="field"><div class="field-head"><label>รหัสผ่าน <span class="req">*</span></label><a href="../Student-Affairs---Thk/">ลืมรหัสผ่าน?</a></div>${field('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
-        <label class="auth-remember" title="ถ้าปิดไว้ จะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>จดจำฉัน 30 วัน</span></label>
-        <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
-        <div class="auth-or"><span>หรือ</span></div>
-        <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
-        <p class="muted small">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form></div>`;
+    if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    const hub = $('#hub');
+    hub.className = 'hub gate auth-mode';
+    hub.innerHTML = `<div class="auth">
+      <aside class="auth-hero">
+        <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213d" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-body">
+          <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
+          <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
+          <p class="auth-lead">นักเรียนรับข่าวสารและเมนูของทุกฝ่ายในหน้าเดียว · ครูเข้าเว็บของแต่ละฝ่าย พร้อมแจ้งเตือนของทุกฝ่าย ด้วยบัญชีเดียวกับ Student Life</p>
+          <div class="auth-chips">${HERO_ICONS.map(([ic, t]) => `<span>${icon(ic, 'i16')}${t}</span>`).join('')}</div>
+          <div class="auth-stats" id="auth-stats">${[['graduation-cap', 'students', 'นักเรียน'], ['school', 'rooms', 'ห้องเรียน'], ['users', 'staff', 'บุคลากร']].map(([ic, k, t]) => `<div class="auth-stat">${icon(ic, 'i16')}<b data-k="${k}">–</b><span>${t}</span></div>`).join('')}</div>
+        </div>
+        <div class="auth-dots" role="group" aria-label="ภาพประกอบ">${HERO_ART.map((_, i) => `<button type="button" class="${i ? '' : 'on'}" data-slide="${i}" aria-label="ภาพที่ ${i + 1}"></button>`).join('')}</div>
+      </aside>
+      <section class="auth-side">
+        <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
+        <div class="auth-form-wrap"><div class="login auth-form">
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213d" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
+          ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
+          <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
+            <div class="field"><label>รหัสนักเรียน <span class="req">*</span></label>${field('hash', `<input class="input mono" name="sid" required ${UI.numAttrs('sid')}>`)}</div>
+            <div class="field"><label>เลขประจำตัวประชาชน <span class="req">*</span></label>${field('id-card', `<input class="input mono" name="cid" required ${UI.numAttrs('cid')}>`)}</div>
+            <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
+            <p class="muted small">ใช้รหัสเดียวกับหน้านักเรียนของ Student Life</p></form>
+          <form class="hub-f" id="si" novalidate${stu ? ' hidden' : ''}>
+            <div class="field"><label>อีเมล <span class="req">*</span></label>${field('mail', '<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th">')}</div>
+            <div class="field"><div class="field-head"><label>รหัสผ่าน <span class="req">*</span></label><a href="../Student-Affairs---Thk/">ลืมรหัสผ่าน?</a></div>${field('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
+            <label class="auth-remember" title="ถ้าปิดไว้ จะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>จดจำฉัน 30 วัน</span></label>
+            <button class="btn primary" type="submit">เข้าสู่ระบบ ${icon('arrow-right', 'i16')}</button>
+            <div class="auth-or"><span>หรือ</span></div>
+            <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
+            <p class="muted small">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>
+        </div></div>
+        <div class="auth-foot">© 2569 โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · TK SchoolHub</div>
+      </section></div>`;
     UI.refreshIcons();
+    // slides change every 6 s (not with reduced motion); dots switch them
+    const slides = hub.querySelectorAll('.auth-slide'), dots = hub.querySelectorAll('.auth-dots button');
+    let cur = 0;
+    const show = (n) => { cur = (n + slides.length) % slides.length; slides.forEach((x, i) => x.classList.toggle('on', i === cur)); dots.forEach((x, i) => x.classList.toggle('on', i === cur)); };
+    dots.forEach((d) => d.addEventListener('click', () => show(+d.dataset.slide)));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) heroTimer = setInterval(() => { if (!document.hidden) show(cur + 1); }, 6000);
+    // counts only (login_stats is the anon function Student Life's sign-in page uses; no personal data)
+    const box = hub.querySelector('#auth-stats');
+    sb.rpc('login_stats').then(({ data, error }) => {
+      if (error || !data) { box.hidden = true; return; }
+      box.querySelectorAll('[data-k]').forEach((b) => { b.textContent = Number(data[b.dataset.k] || 0).toLocaleString('th-TH'); });
+    }, () => { box.hidden = true; });
     const g = $('#hub');
     g.querySelectorAll('[data-si]').forEach((b) => b.addEventListener('click', () => { ls.set('hub-si', b.dataset.si); signInScreen('', b.dataset.si === 'stu'); }));
     g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
@@ -101,7 +155,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213b" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213d" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
   const noticeRow = (n) => { const d = dept(deptOf(n)); return `<a class="hub-n" href="${esc(noticeHref(n))}"><span class="badge hub-b-${d.id}">${esc(d.name)}</span><span class="grow"><b>${esc(n.title)}</b>${n.body ? ` · ${esc(n.body)}` : ''}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`; };
@@ -177,6 +231,8 @@
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
       if (p.role === 'security') return signInScreen('บัญชีจอทีวีป้อมยามใช้หน้านี้ไม่ได้', false);
       current = p;
+      if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+      $('#hub').className = 'hub';
       await (p.role === 'parent' ? studentPage(p) : staffPage(p));
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
