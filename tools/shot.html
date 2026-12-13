@@ -8,6 +8,8 @@
 <pre id="out" style="position:fixed;left:-9999px"></pre>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script>
+  window.HUB_SL = '/student-affairs-web/';  // the test server serves D:\Ai\claude, where Student Life's folder has its local name
+  const errs = []; window.addEventListener('error', (e) => errs.push(e.message)); window.addEventListener('unhandledrejection', (e) => errs.push(String(e.reason && e.reason.message || e.reason)));
   const as = new URLSearchParams(location.search).get('as') || 'signin';
   const role = as === 'student' ? 'parent' : 'teacher';
   const now = Date.now(), ago = (h) => new Date(now - h * 36e5).toISOString();
@@ -21,15 +23,25 @@
   const q = (t) => { const p = { select: () => p, order: () => p, limit: () => p, eq: () => p,
     maybeSingle: () => Promise.resolve({ data: rows[t], error: null }), then: (f) => Promise.resolve({ data: rows[t], error: null }).then(f) }; return p; };
   const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140 } : null,
-    parent_view: { students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null }] },
+    parent_view: { enabled: true, students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }] },
     ol_my_class: [{ name: 'เด็กชายทดสอบ', g: 2, r: 9, url: 'https://line.me/R/ti/g/abcdef' }] };
   window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: null }),
     auth: { getSession: () => Promise.resolve({ data: { session: as === 'signin' ? null : { user: { id: 'u1' } } } }), onAuthStateChange() {} } }) };
   window.SA_CONFIG = { supabaseUrl: 'x', supabaseKey: 'y' };
+  // student page: tapping a shortcut must open its window HERE (no jump to Student Life)
+  const wins = [];
+  if (as === 'student') setTimeout(() => {
+    for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
+      const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
+      b.click(); const t = document.querySelector('#dialog-root .dialog h2, #dialog-root .dialog-head h3, #dialog-root [class*=title]');
+      wins.push(sel + ':' + (t ? t.textContent.trim().slice(0, 30) : 'NO WINDOW') + (location.pathname.includes('THK-Student') ? '' : ' LEFT'));
+      const x = document.querySelector('#dialog-root [data-close]'); if (x) x.click(); document.getElementById('dialog-root').innerHTML = '';
+    }
+  }, 2000);
   setTimeout(() => {
     const w = document.documentElement.clientWidth, over = [...document.querySelectorAll('#hub *')].filter((e) => e.getBoundingClientRect().right > w + 1);
     const small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44);
-    document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); const c = document.querySelector('[name=cid]'); return i ? 'cid=' + (c && c.type) + '/' + !!(c && c.parentElement.querySelector('.eye')) + ' input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;
+    document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); const c = document.querySelector('[name=cid]'); return i ? 'cid=' + (c && c.type) + '/' + !!(c && c.parentElement.querySelector('.eye')) + ' input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}wins=${wins.join(',') || 0} errs=${errs.length ? errs.join(' | ') : 0} small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;
   }, 2500);
 </script>
 <script src="js/ui.js"></script>
