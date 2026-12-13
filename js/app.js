@@ -64,7 +64,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213q" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213r" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -77,7 +77,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213q" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213r" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -157,7 +157,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213q" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213r" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 
@@ -205,7 +205,8 @@
       body: `<div class="field"><input class="input" id="hub-q" type="search" autocomplete="off" placeholder="พิมพ์ชื่องาน เช่น ซ่อม, นิเทศ, ขออนุญาต" aria-label="ค้นหาเมนู" value="${esc(start)}"></div>
         <p class="muted small" style="margin:6px 0">เมนูจะเปิดในเว็บของฝ่ายนั้น · ใช้ได้ตามสิทธิ์ที่ฝ่ายตั้งไว้</p><div class="hub-find" id="hub-find" role="list"></div>` });
     const inp = d.form.querySelector('#hub-q'), out = d.form.querySelector('#hub-find');
-    const draw = () => { out.innerHTML = menuRows(findIn(inp.value)); UI.refreshIcons(); };
+    // owner, 13 Dec 2026: nothing listed until something is typed
+    const draw = () => { out.innerHTML = inp.value.trim() ? menuRows(findIn(inp.value)) : ''; UI.refreshIcons(); };
     inp.addEventListener('input', draw);
     // Enter = open the first result
     d.form.addEventListener('submit', (e) => { e.preventDefault(); const a = out.querySelector('a'); if (a) location.href = a.href; });
@@ -245,7 +246,7 @@
   // the hub's name / logo on top and the class LINE group (ฝ่ายวิชาการ) among the shortcuts
   function dress(root, lines) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213q'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213r'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK SchoolHub · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;

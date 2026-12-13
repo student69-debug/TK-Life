@@ -40,7 +40,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
   e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK SchoolHub', {
-    body: d.body || '', icon: 'img/icon-192.png?v=20261213q', badge: 'img/favicon.png?v=20261213q', lang: 'th',
+    body: d.body || '', icon: 'img/icon-192.png?v=20261213r', badge: 'img/favicon.png?v=20261213r', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url },
   }), getBadge().then((n) => setBadge(n + 1))]));
 });
