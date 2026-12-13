@@ -16,8 +16,9 @@ ctx.window = ctx;
 ctx.window.supabase = { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} } }) };
 ctx.window.Push = undefined;
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
-const { deptOf, noticeHref, okLine } = ctx.Hub._test;
+const { deptOf, noticeHref, okLine, findIn, menuHref } = ctx.Hub._test;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -47,4 +48,17 @@ t('okLine: https only, no quotes / spaces', () => {
   assert.ok(!okLine('https://a" onclick="x'));
   assert.ok(!okLine(null));
 });
+t('menu search: every department, Thai letters, safe links', () => {
+  const all = findIn('');
+  assert.equal(all.length, ctx.HUB_MENUS.length);
+  for (const m of ctx.HUB_MENUS) { assert.ok(['life', 'academic', 'general'].includes(m[0]), m[1]); assert.match(m[2], /^[\w\-/?=&.%]*$/, m[1]); }
+  const ko = findIn('ก'); assert.ok(new Set(ko.map((m) => m[0])).size >= 2, 'ก hits several departments');
+  assert.ok(findIn('ซ่อม').every((m) => m[0] === 'general'));
+  assert.ok(findIn('นิเทศ').some((m) => m[0] === 'academic'));
+  assert.ok(findIn('วิชาการ').length >= 5, 'department name finds its menus');
+  assert.equal(menuHref(['academic', 'x', 'sv/new']), '../THK-Academic/#/sv/new');
+  assert.equal(menuHref(['life', 'x', 'apps/leave?tab=list']), '../Student-Affairs---Thk/#/apps/leave?tab=list');
+  assert.equal(menuHref(['life', 'x', 'javascript:alert(1)']), '../Student-Affairs---Thk/');
+});
+
 console.log(`\n${n} passed`);

@@ -64,7 +64,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213p" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213q" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -77,7 +77,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213p" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213q" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -157,7 +157,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213p" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213q" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 
@@ -173,13 +173,14 @@
   const total = () => DEPTS.reduce((t, d) => t + (counts[d.id] || 0), 0);
   const tabBar = () => `<nav class="tabbar hub-tabbar" aria-label="เมนูลัด">
     <a href="#" class="on" aria-current="page" data-hub-tb="home">${icon('house')}<span>หน้าแรก</span></a>
-    <a href="${esc(dept('life').url)}#/search" data-hub-tb="search">${icon('search')}<span>ค้นหา</span></a>
+    <button type="button" data-hub-tb="search">${icon('search')}<span>ค้นหา</span></button>
     <button type="button" class="tb-main" data-hub-tb="menu" aria-label="เปิดเมนูทุกฝ่าย">${icon('layout-grid')}<span>เมนู</span></button>
     <button type="button" class="tb-bell" data-hub-tb="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n">${total() ? (total() > 99 ? '99+' : total()) : ''}</b></button>
     <button type="button" data-hub-tb="me" aria-label="บัญชีของฉัน">${icon('circle-user-round')}<span>ฉัน</span></button></nav>`;
   function tbOpen(k) {
     if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return boot(); }
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
+    if (k === 'search') return findMenu();
     if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, counts[d.id] || 0)).join('')}</div>` });
     if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = counts[d.id] || 0;
       return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
@@ -188,7 +189,28 @@
       footer: `${close}<button type="button" class="btn accent" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button>` });
     UI.refreshIcons();
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-hub-tb]'); if (b && b.dataset.hubTb !== 'search') { e.preventDefault(); tbOpen(b.dataset.hubTb); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-hub-tb]'); if (b) { e.preventDefault(); tbOpen(b.dataset.hubTb); } });
+
+  /* menu search (owner, 13 Dec 2026): type a few letters, see every department's menus that contain them, with the department's name;
+     tap = open that page on the department's own site (its own rights apply). Catalogue: js/menus.js. */
+  const menuHref = (m) => { const d = dept(m[0]); return d.url + (/^[\w\-/?=&.%]*$/.test(m[2]) ? '#/' + m[2] : ''); };
+  const findIn = (q) => { const k = q.trim().toLowerCase().replace(/\s+/g, ' '); return (window.HUB_MENUS || []).filter((m) => dept(m[0]) && (!k || (m[1] + ' ' + (m[3] || '')).toLowerCase().includes(k)
+    // a department's name finds all its menus, but only from 3 letters (else "ก" would list every กิจการนักเรียน menu)
+    || (k.length >= 3 && (dept(m[0]).name + ' ' + dept(m[0]).site).toLowerCase().includes(k)))); };
+  const menuRows = (list) => list.length ? list.map((m) => { const d = dept(m[0]);
+    return `<a class="hub-find-row" href="${esc(menuHref(m))}"><span class="grow"><b>${esc(m[1])}</b></span><span class="badge hub-b-${d.id}">${esc(d.name)}</span>${icon('chevron-right', 'i16')}</a>`; }).join('')
+    : UI.empty('ไม่พบเมนูที่ตรงกับคำค้น', 'search');
+  function findMenu(start = '') {
+    const d = UI.dialog({ title: 'ค้นหาเมนูของทุกฝ่าย', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `<div class="field"><input class="input" id="hub-q" type="search" autocomplete="off" placeholder="พิมพ์ชื่องาน เช่น ซ่อม, นิเทศ, ขออนุญาต" aria-label="ค้นหาเมนู" value="${esc(start)}"></div>
+        <p class="muted small" style="margin:6px 0">เมนูจะเปิดในเว็บของฝ่ายนั้น · ใช้ได้ตามสิทธิ์ที่ฝ่ายตั้งไว้</p><div class="hub-find" id="hub-find" role="list"></div>` });
+    const inp = d.form.querySelector('#hub-q'), out = d.form.querySelector('#hub-find');
+    const draw = () => { out.innerHTML = menuRows(findIn(inp.value)); UI.refreshIcons(); };
+    inp.addEventListener('input', draw);
+    // Enter = open the first result
+    d.form.addEventListener('submit', (e) => { e.preventDefault(); const a = out.querySelector('a'); if (a) location.href = a.href; });
+    draw(); setTimeout(() => inp.focus(), 50);
+  }
 
   async function staffPage(p) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
@@ -196,6 +218,7 @@
     me = p;
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
+      <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
       ${window.Push ? Push.slot() : ''}<div class="hub-tiles">${DEPTS.map((d) => tile(d, c[d.id] || 0)).join('')}</div>
       <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย</p></div>${tabBar()}`;
     UI.refreshIcons();
@@ -222,7 +245,7 @@
   // the hub's name / logo on top and the class LINE group (ฝ่ายวิชาการ) among the shortcuts
   function dress(root, lines) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213p'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213q'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK SchoolHub · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
@@ -268,7 +291,7 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
-  window.Hub = { rpc, go, _test: { deptOf, noticeHref, okLine } };
+  window.Hub = { rpc, go, _test: { deptOf, noticeHref, okLine, findIn, menuHref } };
   const startGo = new URLSearchParams(location.search).get('go');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo); });

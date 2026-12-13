@@ -31,12 +31,17 @@
   // student page: tapping a shortcut must open its window HERE (no jump to Student Life)
   const wins = [];
   if (as === 'staff') setTimeout(() => {
+    { const b = document.querySelector('[data-hub-tb="search"]'); b.click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
+      const rows = document.querySelectorAll('#hub-find .hub-find-row').length, d = document.querySelector('#dialog-root .dialog');
+      wins.push('search-ก:' + rows + (d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : '')); document.getElementById('dialog-root').innerHTML = ''; }
     for (const k of ['menu', 'bell', 'me']) {
       const b = document.querySelector('[data-hub-tb="' + k + '"]'); if (!b) { wins.push(k + ':none'); continue; }
       b.click(); const d = document.querySelector('#dialog-root .dialog'); const t = d && d.querySelector('h2');
       wins.push(k + ':' + (t ? t.textContent.trim() : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : ''));
       document.getElementById('dialog-root').innerHTML = '';
     }
+    // leave the search open with "ก" for the screenshot
+    document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
   if (as === 'student') setTimeout(() => {
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
@@ -54,5 +59,6 @@
 </script>
 <script src="js/ui.js"></script>
 <script src="js/push.js"></script>
+<script src="js/menus.js"></script>
 <script src="js/app.js"></script>
 </body></html>
