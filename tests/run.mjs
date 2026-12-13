@@ -59,6 +59,7 @@ t('menu search: every department, Thai letters, safe links', () => {
   assert.equal(menuHref(['academic', 'x', 'sv/new']), '../THK-Academic/#/sv/new');
   assert.equal(menuHref(['life', 'x', 'apps/leave?tab=list']), '../Student-Affairs---Thk/#/apps/leave?tab=list');
   assert.equal(menuHref(['life', 'x', 'javascript:alert(1)']), '../Student-Affairs---Thk/');
+  assert.equal(menuHref(['academic', 'หน้าแรก THK-Academic', '']), './', 'a department home comes back to the hub');
 });
 
 console.log(`\n${n} passed`);

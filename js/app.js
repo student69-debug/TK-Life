@@ -193,7 +193,8 @@
 
   /* menu search (owner, 13 Dec 2026): type a few letters, see every department's menus that contain them, with the department's name;
      tap = open that page on the department's own site (its own rights apply). Catalogue: js/menus.js. */
-  const menuHref = (m) => { const d = dept(m[0]); return d.url + (/^[\w\-/?=&.%]*$/.test(m[2]) ? '#/' + m[2] : ''); };
+  // owner, 13 Dec 2026 (option ข): a department's "หน้าแรก" (empty route) comes back to this page, where the departments are chosen
+  const menuHref = (m) => { const d = dept(m[0]); return !m[2] ? './' : d.url + (/^[\w\-/?=&.%]*$/.test(m[2]) ? '#/' + m[2] : ''); };
   const findIn = (q) => { const k = q.trim().toLowerCase().replace(/\s+/g, ' '); return (window.HUB_MENUS || []).filter((m) => dept(m[0]) && (!k || (m[1] + ' ' + (m[3] || '')).toLowerCase().includes(k)
     // a department's name finds all its menus, but only from 3 letters (else "ก" would list every กิจการนักเรียน menu)
     || (k.length >= 3 && (dept(m[0]).name + ' ' + dept(m[0]).site).toLowerCase().includes(k)))); };
