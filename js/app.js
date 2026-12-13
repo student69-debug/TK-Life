@@ -17,9 +17,9 @@
 
   // the 4 departments of the logo; sites are siblings on student69-debug.github.io
   const DEPTS = [
-    { id: 'life', name: 'กิจการนักเรียน', site: 'Student Life', url: '../Student-Affairs---Thk/', ic: 'heart-handshake' },
-    { id: 'academic', name: 'วิชาการ', site: 'THK-Academic', url: '../THK-Academic/', ic: 'book-open' },
-    { id: 'general', name: 'บริหารทั่วไป', site: 'THK-Repair (แจ้งซ่อม)', url: '../THK-Repair/', ic: 'wrench' },
+    { id: 'life', name: 'กิจการนักเรียน', site: 'Student Life', url: '../Student-Affairs---Thk/', ic: 'heart-handshake', logo: '../Student-Affairs---Thk/img/brand.webp' },
+    { id: 'academic', name: 'วิชาการ', site: 'THK-Academic', url: '../THK-Academic/', ic: 'book-open', logo: '../THK-Academic/img/logo.png' },
+    { id: 'general', name: 'บริหารทั่วไป', site: 'THK-Repair (แจ้งซ่อม)', url: '../THK-Repair/', ic: 'wrench', logo: '../THK-Repair/img/logo.png' },
     { id: 'fourth', name: 'ฝ่ายที่ 4', site: 'เร็ว ๆ นี้', soon: true, ic: 'sparkles' },
   ];
   const dept = (id) => DEPTS.find((d) => d.id === id);
@@ -62,7 +62,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213i" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/logo.png?v=20261213j" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -75,7 +75,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213i" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213j" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -155,13 +155,13 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213i" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/logo.png?v=20261213j" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
   const noticeRow = (n) => { const d = dept(deptOf(n)); return `<a class="hub-n" href="${esc(noticeHref(n))}"><span class="badge hub-b-${d.id}">${esc(d.name)}</span><span class="grow"><b>${esc(n.title)}</b>${n.body ? ` · ${esc(n.body)}` : ''}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`; };
 
   function tile(d, n) {
-    const inner = `<span class="hub-ic">${icon(d.ic)}</span><b>${esc(d.name)}</b><span class="muted small">${esc(d.site)}</span>${n ? `<span class="hub-count" aria-label="แจ้งเตือนใหม่ ${n}">${n > 99 ? '99+' : n}</span>` : ''}`;
+    const inner = `${d.logo ? `<img class="hub-dlogo" src="${esc(d.logo)}" alt="" width="72" height="72" loading="lazy">` : `<span class="hub-ic">${icon(d.ic)}</span>`}<b>${esc(d.name)}</b><span class="muted small">${esc(d.site)}</span>${n ? `<span class="hub-count" aria-label="แจ้งเตือนใหม่ ${n}">${n > 99 ? '99+' : n}</span>` : ''}`;
     return d.soon ? `<div class="hub-tile soon hub-t-${d.id}" aria-disabled="true">${inner}</div>` : `<a class="hub-tile hub-t-${d.id}" href="${esc(d.url)}">${inner}</a>`;
   }
 
@@ -218,7 +218,7 @@
       : `<div class="card"><div class="card-body">${UI.empty('ไม่พบข้อมูลนักเรียนของบัญชีนี้', 'school')}<a class="btn primary hub-go" href="${SL}">${icon('arrow-right', 'i16')}ไปหน้านักเรียนของ Student Life</a></div></div>`;
     const t = (href, ic, label, cls, ext) => `<a href="${esc(href)}" class="${cls || ''}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${icon(ic)}<span>${esc(label)}</span></a>`;
     $('#hub').innerHTML = `<div class="pv">
-      <header class="pv-top"><div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261213i" alt=""></div><div><b>TK SCHOOLHUB</b><span>นักเรียน / ผู้ปกครอง</span></div></div>
+      <header class="pv-top"><div class="brand-row"><div class="brand-mark"><img src="img/logo.png?v=20261213j" alt=""></div><div><b>TK SCHOOLHUB</b><span>นักเรียน / ผู้ปกครอง</span></div></div>
         <button type="button" class="btn ghost" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button></header>
       <main class="pv-main">${body}
       </main>
