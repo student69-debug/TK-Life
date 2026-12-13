@@ -46,6 +46,7 @@
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
   if (as === 'student') setTimeout(() => {
+    { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('.hs.an') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
     wins.push('pics-before-next:' + pics.join('+')); { const n = document.querySelector('.hs-next'); if (n) n.click(); } setTimeout(() => wins.push('pics-after-next:' + pics.join('+')), 100);
     { const b = document.querySelector('[data-an-read]'); if (!b) wins.push('news:none'); else { b.click(); const d = document.querySelector('#dialog-root .dialog'); wins.push('news:' + (d ? 'open' : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : '')); document.getElementById('dialog-root').innerHTML = ''; } }
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {

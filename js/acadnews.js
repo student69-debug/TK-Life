@@ -86,12 +86,13 @@
     UI.refreshIcons();
   }
 
-  // put the slider first in the page body (under the top bar) of the student page; nothing when there is no news for this student
+  // order (owner, 13 Dec 2026): name card → this slider → score card, i.e. right after the first child's name card (.pv-hero);
+  // fallback first in the page body. Nothing when there is no news for this student
   async function mount(root, client) {
     sb = client;
-    const list = await load(), main = root.querySelector('.pv-main'), top = root.querySelector('.pv-top');
-    if (!list || !list.length || !(main || top) || root.querySelector('.hs.an')) return;
-    if (main) main.insertAdjacentHTML('afterbegin', html(list)); else top.insertAdjacentHTML('afterend', html(list));
+    const list = await load(), hero = root.querySelector('.pv-child > .pv-hero'), main = root.querySelector('.pv-main');
+    if (!list || !list.length || !(hero || main) || root.querySelector('.hs.an')) return;
+    if (hero) hero.insertAdjacentHTML('afterend', html(list)); else main.insertAdjacentHTML('afterbegin', html(list));
     const el = root.querySelector('.hs.an');
     carousel(el);
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-an-read]'); if (b) { const n = list.find((x) => String(x.id) === b.dataset.anRead); if (n) read(n); } });
