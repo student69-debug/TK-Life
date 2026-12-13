@@ -1,10 +1,10 @@
-/* TK SchoolHub service worker (13 Dec 2026, owner: "ทำให้ติดตั้งเป็นแอปได้เลย"): makes the site installable and keeps
+/* TK Life (was TK SchoolHub) service worker (13 Dec 2026, owner: "ทำให้ติดตั้งเป็นแอปได้เลย"): makes the site installable and keeps
    program files that carry a ?v= stamp (js / css / pictures, this site's and the Student Life files the student page loads)
-   in Cache Storage 'hub-static'. Never pages (index.html), never Supabase, never data. Own cache name: never sa-* / thk-acad-*.
+   in Cache Storage 'tklife-static'. Never pages (index.html), never Supabase, never data. Own cache name: never sa-* / thk-acad-*.
    Push (13 Dec 2026): devices saved with app 'hub' get every department's notification; tap = open the hub with ?go=<#/route>
-   (staff go on to that department's page). App-icon number kept as ONE number in Cache Storage 'hub-badge' (no data). */
-const STATIC = 'hub-static';
-const BADGE = 'hub-badge';
+   (staff go on to that department's page). App-icon number kept as ONE number in Cache Storage 'tklife-badge' (no data). */
+const STATIC = 'tklife-static'; // own names: Cache Storage is shared by the whole github.io origin (the old /TK-SchoolHub/ worker used hub-*)
+const BADGE = 'tklife-badge';
 async function getBadge() { try { const r = await (await caches.open(BADGE)).match('/n'); return r ? Number(await r.text()) || 0 : 0; } catch (x) { return 0; } }
 async function setBadge(n) {
   n = Math.max(0, Math.min(999, Number(n) || 0));
@@ -39,8 +39,8 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
-  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK SchoolHub', {
-    body: d.body || '', icon: 'img/icon-192.png?v=20261213r', badge: 'img/favicon.png?v=20261213r', lang: 'th',
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK Life', {
+    body: d.body || '', icon: 'img/icon-192.png?v=20261213s', badge: 'img/favicon.png?v=20261213s', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url },
   }), getBadge().then((n) => setBadge(n + 1))]));
 });

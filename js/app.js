@@ -1,4 +1,4 @@
-/* TK SchoolHub: one front door. Students see what each department shows them; staff see the 4 departments with their
+/* TK Life (named TK SchoolHub until 13 Dec 2026): one front door. Students see what each department shows them; staff see the 4 departments with their
    unread counts and go to each department's own site (its own rights apply there). The database decides every right. */
 (function () {
   const { esc, icon } = UI;
@@ -64,9 +64,9 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213r" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213s" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK Life · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
-          <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
+          <span class="auth-pill">${icon('sparkles', 'i16')} TK Life</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
           <p class="auth-lead">นักเรียนรับข่าวสารและเมนูของทุกฝ่ายในหน้าเดียว · ครูเข้าเว็บของแต่ละฝ่าย พร้อมแจ้งเตือนของทุกฝ่าย ด้วยบัญชีเดียวกับ Student Life</p>
           <div class="auth-chips">${HERO_ICONS.map(([ic, t]) => `<span>${icon(ic, 'i16')}${t}</span>`).join('')}</div>
@@ -77,7 +77,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213r" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/hub-mark.png?v=20261213s" alt="TK Life"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK Life · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -94,7 +94,7 @@
             <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
             <p class="muted small">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>
         </div></div>
-        <div class="auth-foot">© 2569 โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · TK SchoolHub</div>
+        <div class="auth-foot">© 2569 โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · TK Life</div>
       </section></div>`;
     UI.refreshIcons();
     // slides change every 6 s (not with reduced motion); dots switch them
@@ -157,7 +157,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213r" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213s" alt="" width="40" height="40"><div class="grow"><b>TK Life</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 
@@ -246,10 +246,10 @@
   // the hub's name / logo on top and the class LINE group (ฝ่ายวิชาการ) among the shortcuts
   function dress(root, lines) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213r'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213s'; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
-    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK SchoolHub · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
+    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
     root.querySelectorAll('.pv-child').forEach((sec) => {
       const chips = (sec.querySelector('.pv-chips') || {}).textContent || '', q = sec.querySelector('.pv-quick');
       const k = (lines || []).find((x) => new RegExp(`ม\\.${Number(x.g)}/${Number(x.r)}(\\D|$)`).test(chips));
@@ -296,6 +296,6 @@
   const startGo = new URLSearchParams(location.search).get('go');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo); });
-  // installable app + notifications (13 Dec 2026): own worker at /TK-SchoolHub/, never touches Student Life's or THK-Academic's workers
+  // installable app + notifications (13 Dec 2026): own worker at /TK-Life/, never touches Student Life's or THK-Academic's workers
   if (window.Push) Push.register();
 })();
