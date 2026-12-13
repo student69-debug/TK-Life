@@ -71,3 +71,4 @@ img.pv-photo:not([src]){visibility:hidden}
 .pv-top .brand-row{border-bottom:0;padding-bottom:0}
 /* department tiles show each site's own logo, read live from that site (a new logo there shows here too) */
 .hub-dlogo{width:72px;height:72px;object-fit:contain;border-radius:16px;background:#fff}
+@media (max-width:640px){.push-line .btn{min-height:44px}}

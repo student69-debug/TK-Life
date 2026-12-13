@@ -24,7 +24,9 @@
   ];
   const dept = (id) => DEPTS.find((d) => d.id === id);
   // which department a notice belongs to (same split as public.hub_my_counts)
-  const deptOf = (n) => (n.src === 'academic' ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
+  // a notification's url alone (tapped push) names THK-Academic by the same routes as private.push_notify
+  const ACAD = /^#\/(sv|tt|sub|lp|admins|academic)([/?]|$)/;
+  const deptOf = (n) => (n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
   // a notice link: only '#/…' routes of the department's site, never anything else from the data
   const noticeHref = (n) => { const d = dept(deptOf(n)); const u = n.url || ''; return d.id === 'general' || !/^#\/[\w\-/?=&.%]*$/.test(u) ? d.url : d.url + u; };
   const okLine = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || '');
@@ -62,7 +64,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213l" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark"><img src="img/hub-mark.png?v=20261213m" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK SchoolHub · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK SchoolHub</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -75,7 +77,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213l" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213m" alt="TK SchoolHub"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK SchoolHub · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -155,7 +157,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213l" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213m" alt="" width="40" height="40"><div class="grow"><b>TK SchoolHub</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
   const noticeRow = (n) => { const d = dept(deptOf(n)); return `<a class="hub-n" href="${esc(noticeHref(n))}"><span class="badge hub-b-${d.id}">${esc(d.name)}</span><span class="grow"><b>${esc(n.title)}</b>${n.body ? ` · ${esc(n.body)}` : ''}<span class="muted small"> · ${UI.fmtDate(n.at, true)}</span></span></a>`; };
@@ -175,10 +177,11 @@
     const list = [...(ln.data || []), ...(an.data || []).map((n) => ({ ...n, src: 'academic' }))].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 10);
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
-      <div class="hub-tiles">${DEPTS.map((d) => tile(d, c[d.id] || 0)).join('')}</div>
+      ${window.Push ? Push.slot() : ''}<div class="hub-tiles">${DEPTS.map((d) => tile(d, c[d.id] || 0)).join('')}</div>
       <p class="muted small">ตัวเลข = แจ้งเตือนที่ยังไม่อ่านใน 14 วัน · กดเพื่อเข้าเว็บของฝ่ายนั้น (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย</p>
       <section class="card"><div class="card-head"><h3>แจ้งเตือนล่าสุด</h3></div><div class="card-body hub-list">${list.length ? list.map(noticeRow).join('') : UI.empty('ยังไม่มีแจ้งเตือน', 'bell')}</div></section></div>`;
     UI.refreshIcons();
+    if (window.Push) { Push.fillAll($('#hub')); Push.badge(DEPTS.reduce((t, d) => t + (c[d.id] || 0), 0)); }
   }
   /* ---- student page (owner, 13 Dec 2026: "ไม่อยากให้ไปเด้งที่ Student Life … เป็นศูนย์กลางให้ดึงฟังก์ชั่นของแต่ละฝ่าย"; "ให้ผู้ใช้งานและผู้พัฒนาระบบใช้งานได้ง่าย"):
      the hub loads Student Life's OWN student-page module (window.Parent, the one behind its #/parent) and shows it here, so every student function
@@ -201,7 +204,7 @@
   // the hub's name / logo on top and the class LINE group (ฝ่ายวิชาการ) among the shortcuts
   function dress(root, lines) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213l'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213m'; if (b) b.textContent = 'TK SCHOOLHUB'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     root.querySelectorAll('.pv-child').forEach((sec) => {
       const chips = (sec.querySelector('.pv-chips') || {}).textContent || '', q = sec.querySelector('.pv-quick');
       const k = (lines || []).find((x) => new RegExp(`ม\\.${Number(x.g)}/${Number(x.r)}(\\D|$)`).test(chips));
@@ -242,8 +245,12 @@
   document.addEventListener('visibilitychange', again);
   setInterval(again, 120e3);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-  window.Hub = { _test: { deptOf, noticeHref, okLine } };
-  boot();
-  // installable app (13 Dec 2026): own scope /TK-SchoolHub/, never touches Student Life's or THK-Academic's workers
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
+  const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
+  window.Hub = { rpc, go, _test: { deptOf, noticeHref, okLine } };
+  const startGo = new URLSearchParams(location.search).get('go');
+  if (startGo) history.replaceState(null, '', location.pathname);
+  boot().then(() => { if (startGo) go(startGo); });
+  // installable app + notifications (13 Dec 2026): own worker at /TK-SchoolHub/, never touches Student Life's or THK-Academic's workers
+  if (window.Push) Push.register();
 })();

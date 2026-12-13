@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 
 const never = new Promise(() => {});
 const ctx = {
-  console, setInterval: () => 0, setTimeout,
+  console, setInterval: () => 0, setTimeout, URLSearchParams,
+  location: { search: '', pathname: '/' }, history: { replaceState() {} },
   document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] },
   localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
   SA_CONFIG: { supabaseUrl: 'x', supabaseKey: 'y' },
@@ -13,6 +14,7 @@ const ctx = {
 };
 ctx.window = ctx;
 ctx.window.supabase = { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} } }) };
+ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
 const { deptOf, noticeHref, okLine } = ctx.Hub._test;
@@ -24,6 +26,11 @@ t('deptOf: academic inbox, repair urls, the rest = student affairs', () => {
   assert.equal(deptOf({ url: '#/repair' }), 'general');
   assert.equal(deptOf({ url: '#/apps/leave?tab=list' }), 'life');
   assert.equal(deptOf({ url: null }), 'life');
+  // a tapped notification carries only its url: THK-Academic routes as in private.push_notify
+  assert.equal(deptOf({ url: '#/sv/1' }), 'academic');
+  assert.equal(deptOf({ url: '#/sub?x=1' }), 'academic');
+  assert.equal(deptOf({ url: '#/svx' }), 'life');
+  assert.equal(noticeHref({ url: '#/tt' }), '../THK-Academic/#/tt');
 });
 t('noticeHref: only #/ routes, always inside the department site', () => {
   assert.equal(noticeHref({ url: '#/apps/nurse?tab=ack' }), '../Student-Affairs---Thk/#/apps/nurse?tab=ack');

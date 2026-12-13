@@ -1,8 +1,16 @@
 /* TK SchoolHub service worker (13 Dec 2026, owner: "ทำให้ติดตั้งเป็นแอปได้เลย"): makes the site installable and keeps
    program files that carry a ?v= stamp (js / css / pictures, this site's and the Student Life files the student page loads)
    in Cache Storage 'hub-static'. Never pages (index.html), never Supabase, never data. Own cache name: never sa-* / thk-acad-*.
-   No push yet (needs push_subs.app + push_notify routing, owned by the other sites). */
+   Push (13 Dec 2026): devices saved with app 'hub' get every department's notification; tap = open the hub with ?go=<#/route>
+   (staff go on to that department's page). App-icon number kept as ONE number in Cache Storage 'hub-badge' (no data). */
 const STATIC = 'hub-static';
+const BADGE = 'hub-badge';
+async function getBadge() { try { const r = await (await caches.open(BADGE)).match('/n'); return r ? Number(await r.text()) || 0 : 0; } catch (x) { return 0; } }
+async function setBadge(n) {
+  n = Math.max(0, Math.min(999, Number(n) || 0));
+  try { await (await caches.open(BADGE)).put('/n', new Response(String(n))); } catch (x) { /* number only */ }
+  try { if (self.navigator.setAppBadge) { if (n) await self.navigator.setAppBadge(n); else await self.navigator.clearAppBadge(); } } catch (x) { /* not supported */ }
+}
 const FILE = /\.(js|css|png|webp|jpg|jpeg|svg|ico|webmanifest)$/;
 self.addEventListener('fetch', (e) => {
   const r = e.request;
@@ -26,3 +34,23 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('message', (e) => { if (e.data && typeof e.data.badge === 'number') e.waitUntil(setBadge(e.data.badge)); });
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
+  const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK SchoolHub', {
+    body: d.body || '', icon: 'img/icon-192.png?v=20261213m', badge: 'img/favicon.png?v=20261213m', lang: 'th',
+    tag: d.tag || undefined, renotify: !!d.tag, data: { url },
+  }), getBadge().then((n) => setBadge(n + 1))]));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '#/';
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = wins.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) { open.postMessage({ go: url }); return open.focus(); }
+    return self.clients.openWindow(self.registration.scope + '?go=' + encodeURIComponent(url));
+  })());
+});
