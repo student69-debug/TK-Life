@@ -30,6 +30,14 @@
   window.SA_CONFIG = { supabaseUrl: 'x', supabaseKey: 'y' };
   // student page: tapping a shortcut must open its window HERE (no jump to Student Life)
   const wins = [];
+  if (as === 'staff') setTimeout(() => {
+    for (const k of ['menu', 'bell', 'me']) {
+      const b = document.querySelector('[data-hub-tb="' + k + '"]'); if (!b) { wins.push(k + ':none'); continue; }
+      b.click(); const d = document.querySelector('#dialog-root .dialog'); const t = d && d.querySelector('h2');
+      wins.push(k + ':' + (t ? t.textContent.trim() : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : ''));
+      document.getElementById('dialog-root').innerHTML = '';
+    }
+  }, 2000);
   if (as === 'student') setTimeout(() => {
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
       const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
