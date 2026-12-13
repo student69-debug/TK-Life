@@ -55,7 +55,9 @@ a.hub-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,42,107
 .hub-f[hidden]{display:none}
 .hub-f p.small{text-align:center;margin:0}
 .auth-logo img{width:150px;height:auto}
-.auth-hero-top .brand-mark{background:#fff}
+/* owner 13 Dec 2026: no white box on the navy hero, the emblem sits on the colour with a soft glow */
+.auth-hero-top .brand-mark.hub-mark-clear{width:56px;height:56px;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.auth-hero-top .hub-mark-clear img{filter:drop-shadow(0 0 6px rgba(255,255,255,.35)) drop-shadow(0 2px 6px rgba(0,0,0,.25))}
 .auth-form .login-tabs button{min-height:44px}
 /* the sign-in box is a div, not a form: never .login (styles.css turns div.login text white for the dark loading screen) */
 .hub-box{width:min(400px,100%);display:flex;flex-direction:column;gap:14px}
