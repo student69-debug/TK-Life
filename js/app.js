@@ -264,6 +264,15 @@
   })().catch((e) => { acReady = null; throw e; }));
   // right after the first child's name card (owner, 13 Dec 2026); shortcuts (class LINE group…) go in the icon row instead (owner, 14 Dec 2026)
   const okHref = (u) => /^(https:\/\/|line:\/\/)[^\s"'<>]+$/.test(u || '');
+  // shortcuts of one child (owner, 14 Dec 2026: "แยกตามบุตรหลานแต่ละคน"): class = x.g / x.r, else TK-Academic's documented id line-<g>-<r>;
+  // a shortcut without a class belongs to every child. chips = the child's ".pv-chips" text ("ม.2/9 เลขที่ 1 …")
+  const scFor = (list, chips) => {
+    const m = /ม\.(\d+)\/(\d+)(?!\d)/.exec(chips || '');
+    return (list || []).filter((x) => {
+      const c = x.g != null ? [x.g, x.r] : (/^line-(\d+)-(\d+)$/.exec(String(x.id)) || []).slice(1);
+      return !c.length || (m && Number(c[0]) === Number(m[1]) && Number(c[1]) === Number(m[2]));
+    });
+  };
   let acSc = null;   // shortcuts of this page's life (links change rarely; a sign-out reloads the page)
   function mountAcad(root) {
     if (!window.AcadStudent) return;
@@ -273,14 +282,16 @@
     AcadStudent.render(el, { sb, shortcuts: false }).catch(() => {});
     if (!AcadStudent.shortcuts) return;
     (acSc || (acSc = AcadStudent.shortcuts(sb).catch(() => { acSc = null; return []; }))).then((list) => {
-      const q = root.querySelector('.pv-quick');
-      if (!q || !q.isConnected) return;
-      for (const x of list || []) {
-        if (!okHref(x.href) || q.querySelector(`[data-hub-sc="${CSS.escape(String(x.id))}"]`)) continue;
-        const ext = x.href.startsWith('https://');
-        // x.svg is TK-Academic's own icon markup (its code already runs on this page)
-        q.insertAdjacentHTML('beforeend', `<a data-hub-sc="${esc(x.id)}" href="${esc(x.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}><span class="m-q-ic">${x.svg || icon('link')}</span><span>${esc(x.label)}</span></a>`);
-      }
+      root.querySelectorAll('.pv-child').forEach((sec) => {
+        const q = sec.querySelector('.pv-quick');
+        if (!q || !q.isConnected) return;
+        for (const x of scFor(list, (sec.querySelector('.pv-chips') || {}).textContent)) {
+          if (!okHref(x.href) || q.querySelector(`[data-hub-sc="${CSS.escape(String(x.id))}"]`)) continue;
+          const ext = x.href.startsWith('https://');
+          // x.svg is TK-Academic's own icon markup (its code already runs on this page)
+          q.insertAdjacentHTML('beforeend', `<a data-hub-sc="${esc(x.id)}" href="${esc(x.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}><span class="m-q-ic">${x.svg || icon('link')}</span><span>${esc(x.label)}</span></a>`);
+        }
+      });
     });
   }
   async function studentPage() {
@@ -327,7 +338,7 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
-  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref } };
+  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const startGo = new URLSearchParams(location.search).get('go');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo); });

@@ -18,7 +18,7 @@ ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
-const { deptOf, noticeHref, findIn, menuHref, acFiles, okHref } = ctx.Hub._test;
+const { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } = ctx.Hub._test;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -64,5 +64,12 @@ t('TK-Academic student module: css + js with their ?v= read from its index.html'
 t('TK-Academic shortcuts: only https / line links become icons', () => {
   assert.ok(okHref('https://line.me/R/ti/g/abc') && okHref('line://ti/g/abc'));
   for (const u of ['javascript:alert(1)', 'http://line.me/x', 'https://a" onclick="x', '', null]) assert.ok(!okHref(u), String(u));
+});
+t('TK-Academic shortcuts go to the matching child only', () => {
+  const list = [{ id: 'line-2-9' }, { id: 'line-1-1' }, { id: 'line-2-19' }, { id: 'tt', g: 1, r: 1 }, { id: 'all' }];
+  const ids = (c) => [...scFor(list, c)].map((x) => x.id).join(',');
+  assert.equal(ids('ม.2/9 เลขที่ 1 12345'), 'line-2-9,all');
+  assert.equal(ids('ม.1/1 เลขที่ 3'), 'line-1-1,tt,all');
+  assert.equal(ids(''), 'all');
 });
 console.log(`\n${n} passed`);
