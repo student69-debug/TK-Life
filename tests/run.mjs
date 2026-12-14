@@ -18,7 +18,7 @@ ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
-const { deptOf, noticeHref, findIn, menuHref, acFiles } = ctx.Hub._test;
+const { deptOf, noticeHref, findIn, menuHref, acFiles, okHref } = ctx.Hub._test;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -60,5 +60,9 @@ t('TK-Academic student module: css + js with their ?v= read from its index.html'
   assert.equal(c, 'css/student-module.css?v=20261214h');
   assert.equal(j, 'js/student-module.js?v=20261214h');
   assert.deepEqual([...acFiles('<script src="js/app.js"></script>')], [undefined, undefined]);
+});
+t('TK-Academic shortcuts: only https / line links become icons', () => {
+  assert.ok(okHref('https://line.me/R/ti/g/abc') && okHref('line://ti/g/abc'));
+  for (const u of ['javascript:alert(1)', 'http://line.me/x', 'https://a" onclick="x', '', null]) assert.ok(!okHref(u), String(u));
 });
 console.log(`\n${n} passed`);

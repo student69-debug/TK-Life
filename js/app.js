@@ -262,15 +262,27 @@
     if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ACB + css; document.head.appendChild(l); }
     await new Promise((ok, bad) => { const e = document.createElement('script'); e.src = ACB + js; e.onload = ok; e.onerror = bad; document.body.appendChild(e); });
   })().catch((e) => { acReady = null; throw e; }));
-  // right after the first child's name card (owner, 13 Dec 2026), like the old news slider
+  // right after the first child's name card (owner, 13 Dec 2026); shortcuts (class LINE group…) go in the icon row instead (owner, 14 Dec 2026)
+  const okHref = (u) => /^(https:\/\/|line:\/\/)[^\s"'<>]+$/.test(u || '');
+  let acSc = null;   // shortcuts of this page's life (links change rarely; a sign-out reloads the page)
   function mountAcad(root) {
     if (!window.AcadStudent) return;
     const el = document.createElement('div'); el.id = 'hub-acad';
     const h = root.querySelector('.pv-child > .pv-hero'), main = root.querySelector('.pv-main');
     if (h) h.after(el); else if (main) main.prepend(el); else return;
-    AcadStudent.render(el, { sb }).catch(() => {});
+    AcadStudent.render(el, { sb, shortcuts: false }).catch(() => {});
+    if (!AcadStudent.shortcuts) return;
+    (acSc || (acSc = AcadStudent.shortcuts(sb).catch(() => { acSc = null; return []; }))).then((list) => {
+      const q = root.querySelector('.pv-quick');
+      if (!q || !q.isConnected) return;
+      for (const x of list || []) {
+        if (!okHref(x.href) || q.querySelector(`[data-hub-sc="${CSS.escape(String(x.id))}"]`)) continue;
+        const ext = x.href.startsWith('https://');
+        // x.svg is TK-Academic's own icon markup (its code already runs on this page)
+        q.insertAdjacentHTML('beforeend', `<a data-hub-sc="${esc(x.id)}" href="${esc(x.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}><span class="m-q-ic">${x.svg || icon('link')}</span><span>${esc(x.label)}</span></a>`);
+      }
+    });
   }
-
   async function studentPage() {
     const hub = $('#hub');
     // a TK-Academic failure must not hide Student Life's page
@@ -315,7 +327,7 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
-  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles } };
+  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref } };
   const startGo = new URLSearchParams(location.search).get('go');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo); });

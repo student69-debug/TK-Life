@@ -48,7 +48,7 @@
   }, 2000);
   if (as === 'student') setTimeout(() => {
     { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('#hub-acad') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
-    wins.push('acad:' + document.querySelectorAll('#hub-acad .acs-sec').length + ' sections, news ' + document.querySelectorAll('#hub-acad .acs-news').length + ', line ' + document.querySelectorAll('#hub-acad .acs-room a').length);
+    wins.push('acad:' + document.querySelectorAll('#hub-acad .acs-sec').length + ' sections, slides ' + document.querySelectorAll('#hub-acad .acs-slide').length + ', line box ' + document.querySelectorAll('#hub-acad .acs-room').length + ', line icon ' + document.querySelectorAll('.pv-quick [data-hub-sc]').length);
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
       const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
       b.click(); const t = document.querySelector('#dialog-root .dialog h2, #dialog-root .dialog-head h3, #dialog-root [class*=title]');
