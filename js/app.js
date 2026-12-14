@@ -29,7 +29,6 @@
   const deptOf = (n) => (n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
   // a notice link: only '#/…' routes of the department's site, never anything else from the data
   const noticeHref = (n) => { const d = dept(deptOf(n)); const u = n.url || ''; return d.id === 'general' || !/^#\/[\w\-/?=&.%]*$/.test(u) ? d.url : d.url + u; };
-  const okLine = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || '');
 
   /* ---- sign-in screen ---- */
   const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -244,26 +243,40 @@
     if (!window.Parent || !window.Parent.render) throw new Error('ไม่พบหน้านักเรียนของ Student Life');
   })().catch((e) => { slReady = null; throw e; }));
 
-  // the hub's name / logo on top and the class LINE group (ฝ่ายวิชาการ) among the shortcuts
-  function dress(root, lines) {
+  // the hub's name / logo on top
+  function dress(root) {
     const top = root.querySelector('.pv-top .brand-row');
     if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213y'; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
-    root.querySelectorAll('.pv-child').forEach((sec) => {
-      const chips = (sec.querySelector('.pv-chips') || {}).textContent || '', q = sec.querySelector('.pv-quick');
-      const k = (lines || []).find((x) => new RegExp(`ม\\.${Number(x.g)}/${Number(x.r)}(\\D|$)`).test(chips));
-      if (q && k && okLine(k.url) && !q.querySelector('[data-hub-line]')) {
-        q.insertAdjacentHTML('beforeend', `<a data-hub-line href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><span class="m-q-ic">${icon('message-circle')}</span><span>กลุ่ม LINE ห้องเรียน</span></a>`);
-      }
-    });
   }
+  /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
+     css/student-module.css, ?v= read from its live index.html). Whatever TK-Academic adds there shows here with no change in the hub. ---- */
+  const ACB = window.HUB_AC || '../THK-Academic/';
+  const acFiles = (html) => [(html.match(/href="(css\/student-module\.css[^"]*)"/) || [])[1], (html.match(/src="(js\/student-module\.js[^"]*)"/) || [])[1]];
+  let acReady = null;
+  const loadAC = () => acReady || (acReady = (async () => {
+    const [css, js] = acFiles(await (await fetch(ACB, { cache: 'no-cache' })).text());
+    if (!js) throw new Error('ไม่พบโมดูลนักเรียนของ TK-Academic');
+    if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ACB + css; document.head.appendChild(l); }
+    await new Promise((ok, bad) => { const e = document.createElement('script'); e.src = ACB + js; e.onload = ok; e.onerror = bad; document.body.appendChild(e); });
+  })().catch((e) => { acReady = null; throw e; }));
+  // right after the first child's name card (owner, 13 Dec 2026), like the old news slider
+  function mountAcad(root) {
+    if (!window.AcadStudent) return;
+    const el = document.createElement('div'); el.id = 'hub-acad';
+    const h = root.querySelector('.pv-child > .pv-hero'), main = root.querySelector('.pv-main');
+    if (h) h.after(el); else if (main) main.prepend(el); else return;
+    AcadStudent.render(el, { sb }).catch(() => {});
+  }
+
   async function studentPage() {
     const hub = $('#hub');
-    const [lines] = await Promise.all([rpc('ol_my_class').catch(() => []), loadSL()]);
+    // a TK-Academic failure must not hide Student Life's page
+    await Promise.all([loadSL(), loadAC().catch(() => null)]);
     // Student Life's gate(html) fills its #gate element (parent.js binds everything inside #gate), so the page goes in a #gate inside #hub
-    return Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub, lines); UI.refreshIcons(); if (window.AcadNews) AcadNews.mount(hub, sb); });
+    return Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); });
   }
 
   /* ---- start ---- */
@@ -302,7 +315,7 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
-  window.Hub = { rpc, go, _test: { deptOf, noticeHref, okLine, findIn, menuHref } };
+  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles } };
   const startGo = new URLSearchParams(location.search).get('go');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo); });

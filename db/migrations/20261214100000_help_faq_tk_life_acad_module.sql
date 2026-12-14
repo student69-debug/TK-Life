@@ -1,0 +1,6 @@
+-- TK Life shows TK-Academic's own student module (news + class LINE group) instead of its own slider / LINE shortcut (14 Dec 2026)
+update public.help_faq set answer = 'นักเรียนเข้า TK Life แล้วจะเห็นส่วนของฝ่ายวิชาการ (TK-Academic) ใต้การ์ดชื่อนักเรียน ก่อนการ์ดคะแนนความประพฤติ: "ข่าวสารและประกาศ" (ประกาศสำคัญขึ้นก่อน แตะรูปเพื่อดูใหญ่ กดชื่อไฟล์เพื่อเปิด PDF) และ "กลุ่ม LINE ห้องเรียน" (เข้ากลุ่ม / คัดลอกลิงก์) · ส่วนนี้เป็นของฝ่ายวิชาการเอง ฝ่ายวิชาการเพิ่มหรือเปลี่ยนอะไรให้นักเรียน TK Life จะแสดงตามเองอัตโนมัติ · เห็นเฉพาะข่าวที่ฝ่ายวิชาการเลือกให้ระดับชั้นของนักเรียนเห็น ถ้าไม่มีอะไรสำหรับนักเรียนคนนั้น ส่วนนี้จะไม่แสดง',
+  keywords = (select array(select distinct unnest(keywords || array['ฝ่ายวิชาการ','TK-Academic','กลุ่ม LINE','ข่าว','อัตโนมัติ']))) where id = 373;
+update public.help_faq set answer = 'ไม่ต้อง หน้านักเรียนใน TK Life เปิดทุกอย่างของฝ่ายกิจการนักเรียนในหน้าเดียวกันเลย: คะแนนความประพฤติ ยื่นขออนุญาตออก (เซ็นชื่อ ถ่ายรูปผู้มารับ) ของหายได้คืน การดูแลช่วยเหลือ ข้อมูลเป็นชุดเดียวกับ Student Life · ข่าวและกลุ่ม LINE ห้องเรียนของฝ่ายวิชาการอยู่ใต้การ์ดชื่อนักเรียน' where id = 363;
+-- help_faq_tk_life_acad_module_keywords
+update public.help_faq set keywords = (select array(select distinct unnest(keywords || array['ไลน์','กลุ่มไลน์','กลุ่มไลน์ห้องเรียน','ไลน์ห้อง']))) where id = 373;

@@ -8,7 +8,8 @@
 <pre id="out" style="position:fixed;left:-9999px"></pre>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script>
-  window.HUB_SL = '/student-affairs-web/';  // the test server serves D:\Ai\claude, where Student Life's folder has its local name
+  window.HUB_SL = '/student-affairs-web/';
+  window.HUB_AC = '/THK-Academic/';  // the test server serves D:\Ai\claude, where Student Life's folder has its local name
   const errs = []; window.addEventListener('error', (e) => errs.push(e.message)); window.addEventListener('unhandledrejection', (e) => errs.push(String(e.reason && e.reason.message || e.reason)));
   const as = new URLSearchParams(location.search).get('as') || 'signin';
   const role = as === 'student' ? 'parent' : 'teacher';
@@ -46,9 +47,8 @@
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
   if (as === 'student') setTimeout(() => {
-    { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('.hs.an') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
-    wins.push('pics-before-next:' + pics.join('+')); { const n = document.querySelector('.hs-next'); if (n) n.click(); } setTimeout(() => wins.push('pics-after-next:' + pics.join('+')), 100);
-    { const b = document.querySelector('[data-an-read]'); if (!b) wins.push('news:none'); else { b.click(); const d = document.querySelector('#dialog-root .dialog'); wins.push('news:' + (d ? 'open' : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : '')); document.getElementById('dialog-root').innerHTML = ''; } }
+    { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('#hub-acad') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
+    wins.push('acad:' + document.querySelectorAll('#hub-acad .acs-sec').length + ' sections, news ' + document.querySelectorAll('#hub-acad .acs-news').length + ', line ' + document.querySelectorAll('#hub-acad .acs-room a').length);
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
       const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
       b.click(); const t = document.querySelector('#dialog-root .dialog h2, #dialog-root .dialog-head h3, #dialog-root [class*=title]');
@@ -58,13 +58,12 @@
   }, 2000);
   setTimeout(() => {
     const w = document.documentElement.clientWidth, over = [...document.querySelectorAll('#hub *')].filter((e) => e.getBoundingClientRect().right > w + 1);
-    const small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44);
+    const small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile,#hub .acs-btn')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44);
     document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); const c = document.querySelector('[name=cid]'); return i ? 'cid=' + (c && c.type) + '/' + !!(c && c.parentElement.querySelector('.eye')) + ' input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}wins=${wins.join(',') || 0} errs=${errs.length ? errs.join(' | ') : 0} small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;
   }, 2500);
 </script>
 <script src="js/ui.js"></script>
 <script src="js/push.js"></script>
 <script src="js/menus.js"></script>
-<script src="js/acadnews.js"></script>
 <script src="js/app.js"></script>
 </body></html>

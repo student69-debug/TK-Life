@@ -17,9 +17,8 @@ ctx.window.supabase = { createClient: () => ({ auth: { getSession: () => never, 
 ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
-vm.runInContext(fs.readFileSync(new URL('../js/acadnews.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
-const { deptOf, noticeHref, okLine, findIn, menuHref } = ctx.Hub._test;
+const { deptOf, noticeHref, findIn, menuHref, acFiles } = ctx.Hub._test;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -42,13 +41,6 @@ t('noticeHref: only #/ routes, always inside the department site', () => {
   assert.equal(noticeHref({ url: '#/x"><script>' }), '../Student-Affairs---Thk/');
   assert.equal(noticeHref({ url: 'https://evil.example/' }), '../Student-Affairs---Thk/');
 });
-t('okLine: https only, no quotes / spaces', () => {
-  assert.ok(okLine('https://line.me/R/ti/g/abc'));
-  assert.ok(!okLine('javascript:alert(1)'));
-  assert.ok(!okLine('http://line.me/x'));
-  assert.ok(!okLine('https://a" onclick="x'));
-  assert.ok(!okLine(null));
-});
 t('menu search: every department, Thai letters, safe links', () => {
   const all = findIn('');
   assert.equal(all.length, ctx.HUB_MENUS.length);
@@ -63,16 +55,10 @@ t('menu search: every department, Thai letters, safe links', () => {
   assert.equal(menuHref(['academic', 'หน้าแรก THK-Academic', '']), './', 'a department home comes back to the hub');
 });
 
-t('academic news slider: escaped, one slide per news, pinned label', () => {
-  const h = ctx.AcadNews._test.html([{ id: 'a"1', title: '<b>x</b>', pinned: true, at: '2026-12-13T01:00:00Z', by_name: 'ครู<script>', files: [{ path: 'a/1.jpg', type: 'jpg' }] }, { id: 'b', title: 'y', at: 'x', files: null }]);
-  assert.ok(!h.includes('<b>x</b>') && !h.includes('<script>') && !h.includes('a"1'));
-  assert.equal((h.match(/class="hs-slide"/g) || []).length, 2);
-  assert.ok(h.includes('ประกาศสำคัญ') && h.includes('data-an="a/1.jpg"') && !h.includes(' one"'));
-});
-t('academic news: a picture is fetched only when its slide is shown, once', () => {
-  const src = fs.readFileSync(new URL('../js/acadnews.js', import.meta.url), 'utf8');
-  assert.match(src, /fill\(all\[i\]\)/);
-  assert.ok(!/carousel\(el\); fill\(el\)/.test(src));
-  assert.match(src, /:not\(\[data-an-on\]\)/);
+t('TK-Academic student module: css + js with their ?v= read from its index.html', () => {
+  const [c, j] = acFiles('<link rel="stylesheet" href="css/student-module.css?v=20261214h">\n<script src="js/app.js?v=1"></script><script src="js/student-module.js?v=20261214h"></script>');
+  assert.equal(c, 'css/student-module.css?v=20261214h');
+  assert.equal(j, 'js/student-module.js?v=20261214h');
+  assert.deepEqual([...acFiles('<script src="js/app.js"></script>')], [undefined, undefined]);
 });
 console.log(`\n${n} passed`);
