@@ -1,0 +1,1 @@
+update public.help_faq set keywords = (select array(select distinct unnest(keywords || array['เข้าบัญชี','บัญชีของฉัน','มีคนเข้าบัญชีของฉัน','เข้าระบบแล้วมีแจ้งเตือน','มีแจ้งเตือนตอนเข้าระบบ']))) where id = 382;
