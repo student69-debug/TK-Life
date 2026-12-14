@@ -41,16 +41,16 @@ self.addEventListener('push', (e) => {
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
   e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK Life', {
     body: d.body || '', icon: 'img/icon-192.png?v=20261213y', badge: 'img/favicon.png?v=20261213y', lang: 'th',
-    tag: d.tag || undefined, renotify: !!d.tag, data: { url },
+    tag: d.tag || undefined, renotify: !!d.tag, data: { url, tag: typeof d.tag === 'string' ? d.tag : '' },
   }), getBadge().then((n) => setBadge(n + 1))]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '#/';
+  const url = (e.notification.data && e.notification.data.url) || '#/', tag = (e.notification.data && e.notification.data.tag) || '';   // tag 'hr-…' = TK HR
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = wins.find((c) => c.url.startsWith(self.registration.scope));
-    if (open) { open.postMessage({ go: url }); return open.focus(); }
-    return self.clients.openWindow(self.registration.scope + '?go=' + encodeURIComponent(url));
+    if (open) { open.postMessage({ go: url, tag }); return open.focus(); }
+    return self.clients.openWindow(self.registration.scope + '?go=' + encodeURIComponent(url) + (tag ? '&tag=' + encodeURIComponent(tag) : ''));
   })());
 });

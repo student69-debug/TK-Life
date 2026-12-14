@@ -19,7 +19,7 @@
     try { reg = await navigator.serviceWorker.register('sw.js'); } catch (e) { reg = null; }
     if (!listening) {
       listening = true;
-      navigator.serviceWorker.addEventListener('message', (e) => { const go = e.data && e.data.go; if (typeof go === 'string' && window.Hub) Hub.go(go); });
+      navigator.serviceWorker.addEventListener('message', (e) => { const go = e.data && e.data.go; if (typeof go === 'string' && window.Hub) Hub.go(go, e.data.tag); });
     }
     return reg;
   }

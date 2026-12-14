@@ -27,6 +27,9 @@ t('deptOf: academic inbox, repair urls, the rest = student affairs', () => {
   assert.equal(deptOf({ url: '#/repair' }), 'general');
   assert.equal(deptOf({ url: '#/apps/leave?tab=list' }), 'life');
   assert.equal(deptOf({ url: null }), 'life');
+  assert.equal(deptOf({ url: '#/me', tag: 'hr-leave-new' }), 'hr');
+  assert.equal(noticeHref({ url: '#/people', tag: 'hr-x' }), '../TK-HR/#/people');
+  assert.equal(menuHref(['hr', 'x', 'people']), '../TK-HR/#/people');
   // a tapped notification carries only its url: THK-Academic routes as in private.push_notify
   assert.equal(deptOf({ url: '#/sv/1' }), 'academic');
   assert.equal(deptOf({ url: '#/sub?x=1' }), 'academic');
@@ -44,7 +47,7 @@ t('noticeHref: only #/ routes, always inside the department site', () => {
 t('menu search: every department, Thai letters, safe links', () => {
   const all = findIn('');
   assert.equal(all.length, ctx.HUB_MENUS.length);
-  for (const m of ctx.HUB_MENUS) { assert.ok(['life', 'academic', 'general'].includes(m[0]), m[1]); assert.match(m[2], /^[\w\-/?=&.%]*$/, m[1]); }
+  for (const m of ctx.HUB_MENUS) { assert.ok(['life', 'academic', 'general', 'hr'].includes(m[0]), m[1]); assert.match(m[2], /^[\w\-/?=&.%]*$/, m[1]); }
   const ko = findIn('ก'); assert.ok(new Set(ko.map((m) => m[0])).size >= 2, 'ก hits several departments');
   assert.ok(findIn('ซ่อม').every((m) => m[0] === 'general'));
   assert.ok(findIn('นิเทศ').some((m) => m[0] === 'academic'));

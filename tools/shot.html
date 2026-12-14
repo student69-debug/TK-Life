@@ -25,7 +25,7 @@
   };
   const q = (t) => { const p = { select: () => p, order: () => p, limit: () => p, eq: () => p,
     maybeSingle: () => Promise.resolve({ data: rows[t], error: null }), then: (f) => Promise.resolve({ data: rows[t], error: null }).then(f) }; return p; };
-  const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140 } : null,
+  const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140, hr: 2 } : null,
     parent_view: { enabled: true, students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }, { id: '23456', prefix: 'เด็กหญิง', first: 'น้องสอง', last: 'ทดสอบ', grade: 1, room: 1, no: 5, advisor: 'ครูสมมติ', score: 100, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }] },
     ol_my_class: [{ name: 'เด็กชายทดสอบ', g: 2, r: 9, url: 'https://line.me/R/ti/g/abcdef' }, { name: 'เด็กหญิงน้องสอง', g: 1, r: 1, url: 'https://line.me/R/ti/g/ghijkl' }] };
   window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: null }),
@@ -43,7 +43,8 @@
       wins.push(k + ':' + (t ? t.textContent.trim() : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : ''));
       document.getElementById('dialog-root').innerHTML = '';
     }
-    // leave the search open with "ก" for the screenshot
+    // leave the search open with "ก" for the screenshot (?nosearch=1: no dialog, for the tiles)
+    if (new URLSearchParams(location.search).get('nosearch')) return;
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
   if (as === 'student') setTimeout(() => {

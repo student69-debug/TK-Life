@@ -20,13 +20,14 @@
     { id: 'life', name: 'กิจการนักเรียน', site: 'Student Life', url: '../Student-Affairs---Thk/', ic: 'heart-handshake', logo: '../Student-Affairs---Thk/img/brand.webp' },
     { id: 'academic', name: 'วิชาการ', site: 'THK-Academic', url: '../THK-Academic/', ic: 'book-open', logo: '../THK-Academic/img/logo.png' },
     { id: 'general', name: 'บริหารทั่วไป', site: 'THK-Repair (แจ้งซ่อม)', url: '../THK-Repair/', ic: 'wrench', logo: '../THK-Repair/img/logo.png' },
-    { id: 'fourth', name: 'ฝ่ายที่ 4', site: 'เร็ว ๆ นี้', soon: true, ic: 'sparkles' },
+    // ฝ่ายบุคคล (owner, 14 Dec 2026): TK HR, its own developer; counts = public.hr_notices via hub_my_counts 'hr'; pushes tagged hr-…
+    { id: 'hr', name: 'บริหารงานบุคคล', site: 'TK HR', url: '../TK-HR/', ic: 'users', logo: '../TK-HR/img/favicon.svg' },
   ];
   const dept = (id) => DEPTS.find((d) => d.id === id);
   // which department a notice belongs to (same split as public.hub_my_counts)
   // a notification's url alone (tapped push) names THK-Academic by the same routes as private.push_notify
   const ACAD = /^#\/(sv|tt|sub|lp|admins|academic)([/?]|$)/;
-  const deptOf = (n) => (n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
+  const deptOf = (n) => (n.src === 'hr' || /^hr-/.test(n.tag || '') ? 'hr' : n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
   // a notice link: only '#/…' routes of the department's site, never anything else from the data
   const noticeHref = (n) => { const d = dept(deptOf(n)); const u = n.url || ''; return d.id === 'general' || !/^#\/[\w\-/?=&.%]*$/.test(u) ? d.url : d.url + u; };
 
@@ -51,7 +52,7 @@
       <path d="M190 150 270 180v70c0 52-36 86-80 100-44-14-80-48-80-100v-70z" fill="#fff" opacity=".16"/><path d="m158 248 22 22 44-48" stroke="#fff" stroke-opacity=".75" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   ];
   // sign-in page = Student Life's split screen (css .auth / .auth-hero / .auth-side, already in styles.css); its 3 hero pictures copied below
-  const HERO_ICONS = [['heart-handshake', 'กิจการนักเรียน'], ['book-open', 'วิชาการ'], ['wrench', 'บริหารทั่วไป'], ['bell', 'แจ้งเตือนทุกฝ่าย']];
+  const HERO_ICONS = [['heart-handshake', 'กิจการนักเรียน'], ['book-open', 'วิชาการ'], ['wrench', 'บริหารทั่วไป'], ['users', 'บริหารงานบุคคล'], ['bell', 'แจ้งเตือนทุกฝ่าย']];
   let heroTimer = null;
 
   function signInScreen(msg, stu) {
@@ -249,7 +250,7 @@
     if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213y'; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
-    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
+    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
   }
   /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
      css/student-module.css, ?v= read from its live index.html). Whatever TK-Academic adds there shows here with no change in the hub. ---- */
@@ -337,11 +338,11 @@
   setInterval(again, 120e3);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
-  const go = (url) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url }); };
+  const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url, tag }); };
   window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
-  const startGo = new URLSearchParams(location.search).get('go');
+  const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) history.replaceState(null, '', location.pathname);
-  boot().then(() => { if (startGo) go(startGo); });
+  boot().then(() => { if (startGo) go(startGo, startTag); });
   // installable app + notifications (13 Dec 2026): own worker at /TK-Life/, never touches Student Life's or THK-Academic's workers
   if (window.Push) Push.register();
 })();

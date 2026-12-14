@@ -32,14 +32,14 @@ a.hub-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,42,107
 .hub-t-life{--c:var(--hub-red)}
 .hub-t-academic{--c:var(--hub-blue)}
 .hub-t-general{--c:var(--hub-gold)}
-.hub-t-fourth{--c:#8A94A6}
+.hub-t-hr{--c:#111770}
 
 .hub-list{display:flex;flex-direction:column;gap:2px}
 .hub-n{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--ink-50,#EEF1F6);text-decoration:none;color:var(--ink-900);min-height:44px}
 .hub-n:last-child{border-bottom:0}
 .hub-n .grow{overflow-wrap:anywhere}
 .hub-n .badge{flex:none;color:#fff}
-.hub-b-life{background:var(--hub-red)}.hub-b-academic{background:var(--hub-blue)}.hub-b-general{background:#B07F00}
+.hub-b-life{background:var(--hub-red)}.hub-b-academic{background:var(--hub-blue)}.hub-b-general{background:#B07F00}.hub-b-hr{background:#111770}
 
 .hub-sec .card-head h3{display:flex;align-items:center;gap:10px}
 .hub-sec .hub-ic{width:36px;height:36px}.hub-sec .hub-ic svg{width:20px;height:20px}
