@@ -238,9 +238,9 @@
     const html = await (await fetch(SLB, { cache: 'no-cache' })).text();
     const css = (html.match(/href="(css\/styles\.css[^"]*)"/) || [])[1];
     if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = SLB + css; document.head.insertBefore(l, document.querySelector('link[href^="css/hub.css"]')); }
-    for (const s of [...html.matchAll(/<script[^>]+src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((s) => !SL_SKIP.test(s))) {
-      await new Promise((ok, bad) => { const e = document.createElement('script'); e.src = SLB + s; e.onload = ok; e.onerror = () => bad(new Error('โหลดไม่สำเร็จ: ' + s)); document.body.appendChild(e); });
-    }
+    // all files download at once; async = false keeps them running in the page's order (was one after another: 28 round trips)
+    await Promise.all([...html.matchAll(/<script[^>]+src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((s) => !SL_SKIP.test(s)).map((s) =>
+      new Promise((ok, bad) => { const e = document.createElement('script'); e.async = false; e.src = SLB + s; e.onload = ok; e.onerror = () => bad(new Error('โหลดไม่สำเร็จ: ' + s)); document.body.appendChild(e); })));
     if (!window.Parent || !window.Parent.render) throw new Error('ไม่พบหน้านักเรียนของ Student Life');
   })().catch((e) => { slReady = null; throw e; }));
 
