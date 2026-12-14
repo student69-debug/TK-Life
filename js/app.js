@@ -21,7 +21,7 @@
     { id: 'academic', name: 'วิชาการ', site: 'THK-Academic', url: '../THK-Academic/', ic: 'book-open', logo: '../THK-Academic/img/logo.png' },
     { id: 'general', name: 'บริหารทั่วไป', site: 'THK-Repair (แจ้งซ่อม)', url: '../THK-Repair/', ic: 'wrench', logo: '../THK-Repair/img/logo.png' },
     // ฝ่ายบุคคล (owner, 14 Dec 2026): TK HR, its own developer; counts = public.hr_notices via hub_my_counts 'hr'; pushes tagged hr-…
-    { id: 'hr', name: 'บริหารงานบุคคล', site: 'TK HR', url: '../TK-HR/', ic: 'users', logo: '../TK-HR/img/favicon.svg' },
+    { id: 'hr', name: 'บริหารงานบุคคล', site: 'TK HR', url: '../TK-HR/', ic: 'users', logo: 'img/dept-hr.png?v=20261214e' },
   ];
   const dept = (id) => DEPTS.find((d) => d.id === id);
   // which department a notice belongs to (same split as public.hub_my_counts)
