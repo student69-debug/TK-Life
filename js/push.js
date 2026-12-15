@@ -107,8 +107,8 @@
   async function off() {
     const s = able() && await sub().catch(() => null);
     if (!s) return;
-    try { await rpc('push_unsubscribe', { p_endpoint: s.endpoint }); } catch (e) { /* signed out already: the browser unsubscribe still stops delivery */ }
-    try { await s.unsubscribe(); } catch (e) { /* */ }
+    // both at once: a slow database must not stop the browser side (the browser unsubscribe alone already stops delivery)
+    await Promise.allSettled([rpc('push_unsubscribe', { p_endpoint: s.endpoint }), s.unsubscribe()]);
   }
   window.Push = { register, state, enable, slot, fill, fillAll, badge, off };
 })();

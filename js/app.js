@@ -126,7 +126,9 @@
       e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]');
       if (!f.checkValidity()) { f.reportValidity(); return; }
       b.disabled = true; ls.set('sa-remember', f.remember.checked ? '1' : '0');
-      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+      let error;
+      try { ({ error } = await within(sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }), 20000)); }
+      catch (x) { b.disabled = false; return UI.toast('เชื่อมต่อไม่ได้ ลองอีกครั้ง', 'error'); }
       b.disabled = false;
       if (error) return UI.toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
       ls.set('sa-login-at', String(Date.now())); boot();
@@ -145,11 +147,11 @@
     let last;
     for (let n = 0; n < 3; n++) {
       try {
-        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }), signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }), signal: limitSignal(15000) });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body?.token) {
           ls.set('sa-remember', '1');
-          const r = await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' });
+          const r = await within(sb.auth.verifyOtp({ token_hash: body.token, type: 'email' }), 15000);
           if (!r.error) return;
           last = new Error('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง');
         } else if (res.status === 429) throw Object.assign(new Error('ใส่ผิดหลายครั้ง ระบบล็อกไว้ชั่วคราว ลองใหม่ภายหลัง'), { final: true });
@@ -257,8 +259,9 @@
     return scripts.get(src);
   }
   let slReady = null;
+  const limitSignal = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
   const loadSL = () => slReady || (slReady = (async () => {
-    const html = await (await fetch(SLB, { cache: 'no-cache' })).text();
+    const html = await (await fetch(SLB, { cache: 'no-cache', signal: limitSignal(15000) })).text();
     const css = (html.match(/href="(css\/styles\.css[^"]*)"/) || [])[1];
     if (css && ![...document.querySelectorAll('link')].some(l => l.getAttribute('href') === SLB + css)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = SLB + css; document.head.insertBefore(l, document.querySelector('link[href^="css/hub.css"]')); }
     // all files download at once; async = false keeps them running in the page's order (was one after another: 28 round trips)
@@ -280,10 +283,10 @@
   const acFiles = (html) => [(html.match(/href="(css\/student-module\.css[^"]*)"/) || [])[1], (html.match(/src="(js\/student-module\.js[^"]*)"/) || [])[1]];
   let acReady = null;
   const loadAC = () => acReady || (acReady = (async () => {
-    const [css, js] = acFiles(await (await fetch(ACB, { cache: 'no-cache' })).text());
+    const [css, js] = acFiles(await (await fetch(ACB, { cache: 'no-cache', signal: limitSignal(15000) })).text());
     if (!js) throw new Error('ไม่พบโมดูลนักเรียนของ TK-Academic');
-    if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ACB + css; document.head.appendChild(l); }
-    await new Promise((ok, bad) => { const e = document.createElement('script'); e.src = ACB + js; e.onload = ok; e.onerror = bad; document.body.appendChild(e); });
+    if (css && ![...document.querySelectorAll('link')].some((l) => l.getAttribute('href') === ACB + css)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ACB + css; document.head.appendChild(l); }
+    await loadScript(ACB + js);
   })().catch((e) => { acReady = null; throw e; }));
   // right after the first child's name card (owner, 13 Dec 2026); shortcuts (class LINE group…) go in the icon row instead (owner, 14 Dec 2026)
   const okHref = (u) => /^(https:\/\/|line:\/\/)[^\s"'<>]+$/.test(u || '');
@@ -317,23 +320,26 @@
       });
     });
   }
+  let pageGen = 0;   // each student-page draw gets a number; a late answer of an older one is dropped
   async function studentPage() {
-    const hub = $('#hub');
+    const hub = $('#hub'), g = ++pageGen;
     const ac = loadAC();
     const academic = within(ac, 8000).catch(() => null);
     // a slow TK-Academic: show it when it arrives, if this student page is still on screen
-    ac.then(() => { if (hub.querySelector('#gate .pv-main') && !hub.querySelector('#hub-acad')) mountAcad(hub); }).catch(() => {});
+    ac.then(() => { if (g === pageGen && hub.querySelector('#gate .pv-main') && !hub.querySelector('#hub-acad')) mountAcad(hub); }).catch(() => {});
     try {
       await within(loadSL(), 20000);
-      await within(Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 20000);
+      await within(Parent.render((html) => { if (g !== pageGen) return; hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 20000);
     } catch {
+      if (g !== pageGen) return;
+      pageGen++; slReady = null;   // a late answer of this try is dropped; ลองใหม่ starts a fresh load
       hub.innerHTML = head('', 'นักเรียน / ผู้ปกครอง') + '<div class="card hub-card" role="alert"><p>โหลดหน้านักเรียนไม่สำเร็จ</p><button type="button" class="btn primary" style="min-height:44px" data-retry>ลองใหม่</button></div>';
       UI.refreshIcons();
       hub.querySelector('[data-retry]').onclick = (e) => { e.currentTarget.disabled = true; boot(); };
       return;
     }
     await academic;
-    if (!hub.querySelector('#hub-acad')) mountAcad(hub);
+    if (g === pageGen && !hub.querySelector('#hub-acad')) mountAcad(hub);
   }
   function within(p, ms) {
     let timer;
@@ -346,8 +352,10 @@
   async function boot() {
     try {
       const { data: { session } } = await sb.auth.getSession();
-      if (!session) return signInScreen();
-      const { data: p, error } = await sb.from('profiles').select('id,name,email,role,app_access').eq('id', session.user.id).maybeSingle();
+      // signed out on another department's site while TK Life was closed: stop this device too. Only with "remember me" on: without it the
+      // session lives in the tab and is gone after closing the app on purpose, and that person still wants their notifications
+      if (!session) { if (remembers()) pushOff(); return signInScreen(); }
+      const { data: p, error } = await within(sb.from('profiles').select('id,name,email,role,app_access').eq('id', session.user.id).maybeSingle(), 15000);
       if (error) throw error;
       if (!p) return signInScreen();
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
@@ -358,7 +366,7 @@
       await (p.role === 'parent' ? studentPage() : staffPage(p));
       // a tapped notification opened TK Life signed out: follow it once the person is in
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
-      if (Array.isArray(pend)) go(pend[0], pend[1]);
+      if (Array.isArray(pend)) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
@@ -383,9 +391,12 @@
   const again = () => { if (current && current.role !== 'parent' && !document.hidden && Date.now() - last > 60e3) { last = Date.now(); boot(); } };
   document.addEventListener('visibilitychange', again);
   setInterval(again, 120e3);
-  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+  const pushOff = () => (window.Push && Push.off ? within(Push.off(), 3000).catch(() => {}) : Promise.resolve());
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') pushOff().finally(() => location.reload()); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
-  const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
+  const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
+    if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || ''])); } catch (x) { /* */ } return; }
+    if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, _test: { within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag])); } catch (x) { /* */ } }

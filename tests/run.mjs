@@ -105,6 +105,13 @@ await check('push save failure, cleanup, retry and identical badge updates', asy
   assert.equal(removed, 2);
   await env.Push.off(); // nothing left: no call
   assert.equal(calls.length, 1);
+  // a database that never answers must not stop the browser side
+  active = sub;
+  env.Hub.rpc = () => never;
+  const done = env.Push.off();
+  await new Promise(r => setImmediate(r));
+  assert.equal(removed, 3);
+  void done;
 });
 await check('retry only failed Student Life script', async () => {
   const seen = [];
@@ -174,7 +181,11 @@ await check('counts survive refresh failure only for the same account, no false 
   env.UI.dialog = options => { submit = options.onSubmit; return { form: { querySelector: () => field } }; };
   findMenu();
   assert.equal(submit(), false);
-  assert.ok(clicked);
+  assert.ok(clicked);  // a notification tapped while the sign-in page is open: kept for after sign-in, not lost
+  const kept = {};
+  env.sessionStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: k => { delete kept[k]; } };
+  env.Hub.go('#/sv/1', 'sv-issue');
+  assert.deepEqual(JSON.parse(kept['tklife-go']), ['#/sv/1', 'sv-issue']);
 });
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
