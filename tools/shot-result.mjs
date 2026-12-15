@@ -1,5 +1,5 @@
 // Student Life's own bell button (its CSS, 36 px) is the only small button allowed on a phone: not ours to change
-const ALLOWED_SMALL = /^icon-btn bell-btn:\d+$/;
+const ALLOWED_SMALL = /^icon-btn bell-btn:(3[6-9]|4[0-3])$/;   // its usual 36 px, not smaller
 export function validShot(line, width) {
   const m = line.match(/ w=(\d+) scroll=(\d+) over=0 /);
   const small = (line.match(/ small=(.*)$/) || [])[1];

@@ -185,7 +185,8 @@ await check('counts survive refresh failure only for the same account, no false 
   const kept = {};
   env.sessionStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: k => { delete kept[k]; } };
   env.Hub.go('#/sv/1', 'sv-issue');
-  assert.deepEqual(JSON.parse(kept['tklife-go']), ['#/sv/1', 'sv-issue']);
+  assert.deepEqual(JSON.parse(kept['tklife-go']).slice(0, 2), ['#/sv/1', 'sv-issue']);
+  assert.ok(Date.now() - JSON.parse(kept['tklife-go'])[2] < 5000);
 });
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
@@ -201,6 +202,7 @@ t('screen checker rejects missing results, overflow and JavaScript errors', () =
   // phones: a button under 44 px fails, except Student Life's own bell
   assert.equal(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=btn sm:32', 375), false);
   assert.ok(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=icon-btn bell-btn:36', 375));
+  assert.equal(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=icon-btn bell-btn:20', 375), false);
   assert.ok(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=0', 375));
 });
 console.log(`\n${n} passed`);

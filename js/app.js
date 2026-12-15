@@ -179,7 +179,8 @@
      หน้าแรก = this page · ค้นหา = Student Life's student search · round เมนู = the 4 departments · แจ้งเตือน = counts per department · ฉัน = account.
      Shown by the same CSS as Student Life's bar (.tabbar: phones ≤ 820 px and touch tablets); computers keep the page as it is. */
   let counts = {}, me = null, countWarning = '';
-  const total = () => DEPTS.reduce((t, d) => t + (counts[d.id] || 0), 0);
+  const num = (v) => Math.max(0, Math.floor(Number(v)) || 0);
+  const total = () => DEPTS.reduce((t, d) => t + (num(counts[d.id])), 0);
   const tabBar = () => `<nav class="tabbar hub-tabbar" aria-label="เมนูลัด">
     <a href="#" class="on" aria-current="page" data-hub-tb="home">${icon('house')}<span>หน้าแรก</span></a>
     <button type="button" data-hub-tb="search">${icon('search')}<span>ค้นหา</span></button>
@@ -190,8 +191,8 @@
     if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return boot(); }
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
     if (k === 'search') return findMenu();
-    if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, counts[d.id] || 0)).join('')}</div>` });
-    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `${countWarning}<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = counts[d.id] || 0;
+    if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>` });
+    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `${countWarning}<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = num(counts[d.id]);
       return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : countWarning ? '—' : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
       <p class="muted small">แจ้งเตือนที่ยังไม่ได้อ่านใน 14 วันล่าสุด · กดเพื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น</p>` });
     if (k === 'me' && me) UI.dialog({ title: 'บัญชีของฉัน', body: `<p><b>${esc(me.name || '')}</b><br><span class="muted">${esc(me.email || '')}</span></p>`,
@@ -226,7 +227,9 @@
 
   async function staffPage(p) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
+    const g = ++pageGen;
     const fresh = await within(rpc('hub_my_counts'), 10000).catch(() => null);
+    if (g !== pageGen) return;
     if (me?.id !== p.id) counts = {};
     if (fresh) counts = fresh;
     countWarning = fresh ? '' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
@@ -235,7 +238,7 @@
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
       <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
-      ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-tiles">${DEPTS.map((d) => tile(d, counts[d.id] || 0)).join('')}</div>
+      ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>
       <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย</p></div>${tabBar()}`;
     UI.refreshIcons();
     if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
@@ -330,7 +333,7 @@
     ac.then(() => { if (g === pageGen && hub.querySelector('#gate .pv-main') && !hub.querySelector('#hub-acad')) mountAcad(hub); }).catch(() => {});
     try {
       await within(loadSL(), 20000);
-      await within(Parent.render((html) => { if (g !== pageGen) return; hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 20000);
+      await within(Parent.render((html) => { if (g !== pageGen) return; hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 60000);   // Student Life retries a busy server itself (4 × 2–8 s), with its own loader
     } catch {
       if (g !== pageGen) return;
       pageGen++; slReady = null;   // a late answer of this try is dropped; ลองใหม่ starts a fresh load
@@ -367,7 +370,7 @@
       await (p.role === 'parent' ? studentPage() : staffPage(p));
       // a tapped notification opened TK Life signed out: follow it once the person is in
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
-      if (Array.isArray(pend)) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
+      if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
@@ -376,6 +379,7 @@
     try { if (window.Push && Push.off) await within(Push.off(), 4000); } catch (e) { /* never block sign-out */ }
     try { await within(sb.auth.signOut(), 5000); } catch (e) { /* server side may be gone already, or too slow */ }
     try { await within(sb.auth.signOut({ scope: 'local' }), 3000); } catch (e) { /* */ }
+    for (const st of [localStorage, sessionStorage]) { try { Object.keys(st).filter((k) => /^sb-.+-auth-token/.test(k)).forEach((k) => st.removeItem(k)); } catch (e) { /* */ } }
     location.reload();
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
@@ -396,11 +400,11 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') pushOff().finally(() => location.reload()); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
-    if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || ''])); } catch (x) { /* */ } return; }
+    if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, _test: { within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
-  if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag])); } catch (x) { /* */ } }
+  if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();
   // installable app + notifications (13 Dec 2026): own worker at /TK-Life/, never touches Student Life's or THK-Academic's workers
   if (window.Push) Push.register();
