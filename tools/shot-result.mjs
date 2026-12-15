@@ -5,5 +5,5 @@ export function validShot(line, width) {
   const small = (line.match(/ small=(.*)$/) || [])[1];
   const phoneOk = width > 640 || small === '0' || (small || '').split(',').every((x) => ALLOWED_SMALL.test(x));
   return !!m && +m[1] === width && +m[2] <= width &&
-    line.includes(' errs=0 small=') && !line.includes(' WIDE') && phoneOk;
+    line.includes(' errs=0 small=') && !/ WIDE|NO WINDOW| LEFT|WRONG|missing result/.test(line) && phoneOk;
 }

@@ -63,6 +63,7 @@
 
   function signInScreen(msg, stu) {
     stu = stu ?? ls.get('hub-si') !== 'staff';   // students are the majority: their tab first
+    current = null; pageGen++;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
     const hub = $('#hub');
@@ -335,7 +336,7 @@
       pageGen++; slReady = null;   // a late answer of this try is dropped; ลองใหม่ starts a fresh load
       hub.innerHTML = head('', 'นักเรียน / ผู้ปกครอง') + '<div class="card hub-card" role="alert"><p>โหลดหน้านักเรียนไม่สำเร็จ</p><button type="button" class="btn primary" style="min-height:44px" data-retry>ลองใหม่</button></div>';
       UI.refreshIcons();
-      hub.querySelector('[data-retry]').onclick = (e) => { e.currentTarget.disabled = true; boot(); };
+      hub.querySelector('[data-retry]').onclick = (e) => { e.currentTarget.disabled = true; location.reload(); };
       return;
     }
     await academic;
@@ -351,10 +352,10 @@
   let current = null;
   async function boot() {
     try {
-      const { data: { session } } = await sb.auth.getSession();
+      const { data: { session }, error: sessionError } = await sb.auth.getSession();
       // signed out on another department's site while TK Life was closed: stop this device too. Only with "remember me" on: without it the
       // session lives in the tab and is gone after closing the app on purpose, and that person still wants their notifications
-      if (!session) { if (remembers()) pushOff(); return signInScreen(); }
+      if (!session) { if (remembers() && !sessionError && navigator.onLine !== false) pushOff(); return signInScreen(); }
       const { data: p, error } = await within(sb.from('profiles').select('id,name,email,role,app_access').eq('id', session.user.id).maybeSingle(), 15000);
       if (error) throw error;
       if (!p) return signInScreen();
@@ -373,8 +374,8 @@
   // 13 Dec 2026: the page reloaded still signed in), so the local session is always cleared too
   async function signOut() {
     try { if (window.Push && Push.off) await within(Push.off(), 4000); } catch (e) { /* never block sign-out */ }
-    try { await sb.auth.signOut(); } catch (e) { /* server side may be gone already */ }
-    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* */ }
+    try { await within(sb.auth.signOut(), 5000); } catch (e) { /* server side may be gone already, or too slow */ }
+    try { await within(sb.auth.signOut({ scope: 'local' }), 3000); } catch (e) { /* */ }
     location.reload();
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
@@ -385,10 +386,10 @@
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && DEPT_URL.test(a.getAttribute('href'))) markFrom(); }, true);
   // the student page (Student Life's module) has its own sign-out button #pv-out with the same problem: take it over before it fires
   document.addEventListener('click', (e) => { if (e.target.closest('#pv-out')) { e.preventDefault(); e.stopImmediatePropagation(); signOut(); } }, true);
-  // counts / news: again on return to the tab and every 2 minutes while shown (no dialog here, so redrawing is safe)
+  // counts: again on return to the tab and every 2 minutes while shown; not while a dialog (menu, bell, search…) is open
   let last = Date.now();
   // staff page only: the student page has Student Life's own refresh timer
-  const again = () => { if (current && current.role !== 'parent' && !document.hidden && Date.now() - last > 60e3) { last = Date.now(); boot(); } };
+  const again = () => { if (current && current.role !== 'parent' && !document.hidden && !$('#dialog-root').children.length && Date.now() - last > 60e3) { last = Date.now(); boot(); } };
   document.addEventListener('visibilitychange', again);
   setInterval(again, 120e3);
   const pushOff = () => (window.Push && Push.off ? within(Push.off(), 3000).catch(() => {}) : Promise.resolve());

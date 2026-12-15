@@ -193,7 +193,8 @@ t('screen checker rejects missing results, overflow and JavaScript errors', () =
     const line = `staff w=${w} scroll=${w} over=0 wins=0 errs=0 small=0`;
     assert.ok(validShot(line, w));
     for (const bad of ['', line.replace('over=0', 'over=1'), line.replace('errs=0', 'errs=broken'),
-      line.replace('scroll=' + w, 'scroll=' + (w + 1)), line.replace('wins=0', 'wins= WIDE')]) {
+      line.replace('scroll=' + w, 'scroll=' + (w + 1)), line.replace('wins=0', 'wins= WIDE'),
+      line.replace('wins=0', 'wins=menu:NO WINDOW'), line.replace('wins=0', 'wins=score:x LEFT'), line.replace('wins=0', 'wins=order:WRONG')]) {
       assert.equal(validShot(bad, w), false);
     }
   }

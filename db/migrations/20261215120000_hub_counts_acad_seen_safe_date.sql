@@ -4,6 +4,6 @@ do $$ declare f text; g text; begin
   f := pg_get_functiondef('public.hub_my_counts()'::regprocedure);
   g := replace(f, $a$case when b.marks ->> 'at' ~ '^\d{4}-\d\d-\d\dT' then$a$, $a$case when pg_input_is_valid(b.marks ->> 'at', 'timestamptz') then$a$);
   g := replace(g, $a$case when b.marks ->> 'cleared' ~ '^\d{4}-\d\d-\d\dT' then$a$, $a$case when pg_input_is_valid(b.marks ->> 'cleared', 'timestamptz') then$a$);
-  if g = f or g like '%~ ''^\d{4}%' then raise exception 'hub_my_counts patch did not apply'; end if;
+  if g = f or position('~ ''^\d{4}' in g) > 0 then raise exception 'hub_my_counts patch did not apply'; end if;
   execute g;
 end $$;
