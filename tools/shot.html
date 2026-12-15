@@ -43,6 +43,7 @@
       wins.push(k + ':' + (t ? t.textContent.trim() : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : ''));
       document.getElementById('dialog-root').innerHTML = '';
     }
+    { sessionStorage.removeItem('tklife-from'); const t = document.querySelector('a.hub-tile'); const stop = (e) => e.preventDefault(); document.addEventListener('click', stop); t.click(); document.removeEventListener('click', stop); wins.push('from-mark:' + sessionStorage.getItem('tklife-from')); }
     // leave the search open with "ก" for the screenshot (?nosearch=1: no dialog, for the tiles)
     if (new URLSearchParams(location.search).get('nosearch')) return;
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));

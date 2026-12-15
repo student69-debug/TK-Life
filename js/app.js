@@ -328,6 +328,11 @@
     location.reload();
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
+  // "came from TK Life" (owner, 15 Dec 2026: a department's bottom-bar หน้าแรก should come back here): one sessionStorage key for this
+  // tab (same github.io origin = every department site reads it); each department decides itself to send หน้าแรก to ../TK-Life/
+  const DEPT_URL = /^\.\.\/(Student-Affairs---Thk|THK-Academic|THK-Repair|TK-HR)\//;
+  const markFrom = () => { try { sessionStorage.setItem('tklife-from', '1'); } catch (x) { /* private mode: departments keep their own home */ } };
+  document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && DEPT_URL.test(a.getAttribute('href'))) markFrom(); }, true);
   // the student page (Student Life's module) has its own sign-out button #pv-out with the same problem: take it over before it fires
   document.addEventListener('click', (e) => { if (e.target.closest('#pv-out')) { e.preventDefault(); e.stopImmediatePropagation(); signOut(); } }, true);
   // counts / news: again on return to the tab and every 2 minutes while shown (no dialog here, so redrawing is safe)
@@ -338,7 +343,7 @@
   setInterval(again, 120e3);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
-  const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else location.href = noticeHref({ url, tag }); };
+  const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) history.replaceState(null, '', location.pathname);
