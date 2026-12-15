@@ -149,6 +149,7 @@ await check('counts survive refresh failure only for the same account, no false 
     UI: { ...ctx.UI, refreshIcons() {} }, Push: { register() {}, slot: () => '', fillAll() {}, badge: n => badges.push(n) },
     supabase: { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} },
       rpc: async () => ({ data, error: !data }) }) } };
+  env.setTimeout = setTimeout; env.clearTimeout = clearTimeout; // the counts call is capped by a real timer
   env.window = env;
   const source = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   vm.runInNewContext(source.replace('_test: {', '_test: { staffPage, studentPage, findMenu,'), env);
@@ -178,12 +179,16 @@ await check('counts survive refresh failure only for the same account, no false 
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {
-    const line = `staff w=${w} scroll=${w} over=0 wins=0 errs=0 small=example:40`;
+    const line = `staff w=${w} scroll=${w} over=0 wins=0 errs=0 small=0`;
     assert.ok(validShot(line, w));
     for (const bad of ['', line.replace('over=0', 'over=1'), line.replace('errs=0', 'errs=broken'),
       line.replace('scroll=' + w, 'scroll=' + (w + 1)), line.replace('wins=0', 'wins= WIDE')]) {
       assert.equal(validShot(bad, w), false);
     }
   }
+  // phones: a button under 44 px fails, except Student Life's own bell
+  assert.equal(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=btn sm:32', 375), false);
+  assert.ok(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=icon-btn bell-btn:36', 375));
+  assert.ok(validShot('staff w=375 scroll=375 over=0 wins=0 errs=0 small=0', 375));
 });
 console.log(`\n${n} passed`);

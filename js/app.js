@@ -145,7 +145,7 @@
     let last;
     for (let n = 0; n < 3; n++) {
       try {
-        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }) });
+        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }), signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body?.token) {
           ls.set('sa-remember', '1');
@@ -223,7 +223,7 @@
 
   async function staffPage(p) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
-    const fresh = await rpc('hub_my_counts').catch(() => null);
+    const fresh = await within(rpc('hub_my_counts'), 10000).catch(() => null);
     if (me?.id !== p.id) counts = {};
     if (fresh) counts = fresh;
     countWarning = fresh ? '' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
@@ -319,7 +319,10 @@
   }
   async function studentPage() {
     const hub = $('#hub');
-    const academic = within(loadAC(), 8000).catch(() => null);
+    const ac = loadAC();
+    const academic = within(ac, 8000).catch(() => null);
+    // a slow TK-Academic: show it when it arrives, if this student page is still on screen
+    ac.then(() => { if (hub.querySelector('#gate .pv-main') && !hub.querySelector('#hub-acad')) mountAcad(hub); }).catch(() => {});
     try {
       await within(loadSL(), 20000);
       await within(Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 20000);
@@ -353,6 +356,9 @@
       if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
       $('#hub').className = 'hub';
       await (p.role === 'parent' ? studentPage() : staffPage(p));
+      // a tapped notification opened TK Life signed out: follow it once the person is in
+      let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
+      if (Array.isArray(pend)) go(pend[0], pend[1]);
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
@@ -382,8 +388,8 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, _test: { within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
-  if (startGo) history.replaceState(null, '', location.pathname);
-  boot().then(() => { if (startGo) go(startGo, startTag); });
+  if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag])); } catch (x) { /* */ } }
+  boot();
   // installable app + notifications (13 Dec 2026): own worker at /TK-Life/, never touches Student Life's or THK-Academic's workers
   if (window.Push) Push.register();
 })();

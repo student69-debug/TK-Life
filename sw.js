@@ -34,15 +34,18 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('message', (e) => { if (e.data && typeof e.data.badge === 'number') e.waitUntil(setBadge(e.data.badge)); });
+// one badge change at a time: two pushes arriving together would both read n and both write n + 1
+let badgeQ = Promise.resolve();
+const queueBadge = (f) => (badgeQ = badgeQ.then(f, f));
+self.addEventListener('message', (e) => { if (e.data && typeof e.data.badge === 'number') e.waitUntil(queueBadge(() => setBadge(e.data.badge))); });
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
   e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK Life', {
-    body: d.body || '', icon: 'img/icon-192.png?v=20261215d', badge: 'img/favicon.png?v=20261215d', lang: 'th',
+    body: d.body || '', icon: 'img/icon-192.png?v=20261215e', badge: 'img/favicon.png?v=20261215e', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url, tag: typeof d.tag === 'string' ? d.tag : '' },
-  }), getBadge().then((n) => setBadge(n + 1))]));
+  }), queueBadge(() => getBadge().then((n) => setBadge(n + 1)))]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
