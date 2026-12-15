@@ -196,9 +196,22 @@
       return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : countWarning ? '—' : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
       <p class="muted small">แจ้งเตือนที่ยังไม่ได้อ่านใน 14 วันล่าสุด · กดเพื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น</p>` });
     if (k === 'me' && me) UI.dialog({ title: 'บัญชีของฉัน', body: `<p><b>${esc(me.name || '')}</b><br><span class="muted">${esc(me.email || '')}</span></p>`,
-      footer: `${close}<button type="button" class="btn accent" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button>` });
+      footer: `${close}<button type="button" class="btn ghost" data-hub-new>${icon('sparkles', 'i16')}มีอะไรใหม่</button><button type="button" class="btn accent" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button>` });
     UI.refreshIcons();
   }
+  /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
+  const CHANGES = [
+    ['15 ธ.ค. 2569', 'ออกจากระบบแล้วปิดการแจ้งเตือนของเครื่องนั้นด้วย (รวมออกจากระบบที่เว็บฝ่ายอื่นบนเครื่องเดียวกัน) · กดแจ้งเตือนก่อนเข้าสู่ระบบ เข้าเสร็จแล้วพาไปหน้านั้นให้ · เน็ตช้าหรือเว็บฝ่ายอื่นล่ม หน้าไม่ค้าง มีปุ่มลองใหม่'],
+    ['15 ธ.ค. 2569', 'กดเข้าเว็บของฝ่ายจาก TK Life แล้ว ปุ่มหน้าแรกของฝ่ายพากลับมาที่ TK Life (เมื่อฝ่ายนั้นรองรับ) · ตัวเลขแจ้งเตือนฝ่ายวิชาการหายเมื่อเปิดกระดิ่งของวิชาการแล้ว'],
+    ['14 ธ.ค. 2569', 'เพิ่มฝ่ายบริหารงานบุคคล (TK HR) พร้อมตัวเลขแจ้งเตือนและเมนูในช่องค้นหา · แจ้งเตือนเมื่อมีการเข้าสู่ระบบบัญชีครู / บุคลากร · หน้านักเรียนเปิดเร็วขึ้น'],
+    ['14 ธ.ค. 2569', 'หน้านักเรียนมีข่าวสารฝ่ายวิชาการแบบสไลด์ และไอคอนกลุ่ม LINE ห้องเรียนแยกตามบุตรหลานแต่ละคน'],
+    ['13 ธ.ค. 2569', 'ชื่อใหม่ TK Life และโลโก้ใหม่ · ติดตั้งเป็นแอปได้ มีการแจ้งเตือนและตัวเลขแดงบนไอคอน · ค้นหาเมนูของทุกฝ่าย · แถบเมนูด้านล่างสำหรับครู'],
+  ];
+  function whatsNew() {
+    UI.dialog({ title: 'มีอะไรใหม่ใน TK Life', footer: '<button type="button" class="btn ghost" style="min-height:44px" data-close>ปิด</button>',
+      body: `<ul class="hub-news">${CHANGES.map(([d, t]) => `<li><b>${esc(d)}</b><br>${esc(t)}</li>`).join('')}</ul>` });
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-new]')) { e.preventDefault(); whatsNew(); } });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-hub-tb]'); if (b) { e.preventDefault(); tbOpen(b.dataset.hubTb); } });
 
   /* menu search (owner, 13 Dec 2026): type a few letters, see every department's menus that contain them, with the department's name;
@@ -239,7 +252,7 @@
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
       <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
       ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>
-      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย</p></div>${tabBar()}`;
+      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
     UI.refreshIcons();
     if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
   }
@@ -279,7 +292,7 @@
     if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png' + stamp; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
-    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
+    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button>`;
   }
   /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
      css/student-module.css, ?v= read from its live index.html). Whatever TK-Academic adds there shows here with no change in the hub. ---- */
