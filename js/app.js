@@ -12,7 +12,13 @@
     setItem(k, v) { try { (remembers() ? localStorage : sessionStorage).setItem(k, v); } catch (e) { /* */ } },
     removeItem(k) { try { localStorage.removeItem(k); } catch (e) { /* */ } try { sessionStorage.removeItem(k); } catch (e) { /* */ } },
   };
+  // the database library comes from a CDN: if it did not load, say so instead of a blank page
+  if (!window.supabase || !window.supabase.createClient) {
+    $('#hub').innerHTML = '<div class="card hub-card" role="alert"><p><b>เชื่อมต่อระบบไม่สำเร็จ</b></p><p class="muted">อินเทอร์เน็ตอาจช้าหรือหลุด ตรวจการเชื่อมต่อแล้วกดลองใหม่</p><button type="button" class="btn primary" style="min-height:44px" onclick="location.reload()">ลองใหม่</button></div>';
+    return;
+  }
   const sb = window.supabase.createClient(SA_CONFIG.supabaseUrl, SA_CONFIG.supabaseKey, { auth: { storage: authStorage } });
+  const stamp = document.currentScript?.src.match(/\?v=[a-z0-9]+/i)?.[0] || '';
   const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
 
   // the 4 departments of the logo; sites are siblings on student69-debug.github.io
@@ -64,7 +70,7 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark hub-mark-clear"><img src="img/hub-mark-clear.png?v=20261213y" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK Life · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark hub-mark-clear"><img src="img/hub-mark-clear.png${stamp}" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK Life · ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
           <span class="auth-pill">${icon('sparkles', 'i16')} TK Life</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
@@ -77,7 +83,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png?v=20261213y" alt="TK Life"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK Life · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png${stamp}" alt="TK Life"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK Life · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -141,23 +147,23 @@
       try {
         const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }) });
         const body = await res.json().catch(() => ({}));
-        if (res.ok && body.token) {
+        if (res.ok && body?.token) {
           ls.set('sa-remember', '1');
           const r = await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' });
           if (!r.error) return;
           last = new Error('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง');
         } else if (res.status === 429) throw Object.assign(new Error('ใส่ผิดหลายครั้ง ระบบล็อกไว้ชั่วคราว ลองใหม่ภายหลัง'), { final: true });
         else if (res.status === 403) throw Object.assign(new Error('บัญชีนี้ใช้ไม่ได้ (ไม่ได้อยู่ในสถานะกำลังศึกษา)'), { final: true });
-        else if (res.status < 500) throw Object.assign(new Error('รหัสนักเรียนหรือเลขประจำตัวประชาชนไม่ถูกต้อง'), { final: true });
+        else if (!res.ok && res.status < 500) throw Object.assign(new Error('รหัสนักเรียนหรือเลขประจำตัวประชาชนไม่ถูกต้อง'), { final: true });
         else last = new Error('ระบบไม่ว่าง ลองอีกครั้ง');
       } catch (e) { if (e.final) throw e; last = last || new Error('เชื่อมต่อไม่ได้ ลองอีกครั้ง'); }
-      await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
+      if (n < 2) await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
     }
     throw last;
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png?v=20261213y" alt="" width="40" height="40"><div class="grow"><b>TK Life</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png${stamp}" alt="" width="40" height="40"><div class="grow"><b>TK Life</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 
@@ -169,7 +175,7 @@
   /* bottom bar on phones / tablets (owner, 13 Dec 2026, Student Life's bar as the example: "อยากได้เหมือนรูปที่ 1 เมื่อกดหน้าแรกให้มาในรูปที่ 2"):
      หน้าแรก = this page · ค้นหา = Student Life's student search · round เมนู = the 4 departments · แจ้งเตือน = counts per department · ฉัน = account.
      Shown by the same CSS as Student Life's bar (.tabbar: phones ≤ 820 px and touch tablets); computers keep the page as it is. */
-  let counts = {}, me = null;
+  let counts = {}, me = null, countWarning = '';
   const total = () => DEPTS.reduce((t, d) => t + (counts[d.id] || 0), 0);
   const tabBar = () => `<nav class="tabbar hub-tabbar" aria-label="เมนูลัด">
     <a href="#" class="on" aria-current="page" data-hub-tb="home">${icon('house')}<span>หน้าแรก</span></a>
@@ -182,8 +188,8 @@
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
     if (k === 'search') return findMenu();
     if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, counts[d.id] || 0)).join('')}</div>` });
-    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = counts[d.id] || 0;
-      return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
+    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `${countWarning}<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = counts[d.id] || 0;
+      return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : countWarning ? '—' : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
       <p class="muted small">แจ้งเตือนที่ยังไม่ได้อ่านใน 14 วันล่าสุด · กดเพื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น</p>` });
     if (k === 'me' && me) UI.dialog({ title: 'บัญชีของฉัน', body: `<p><b>${esc(me.name || '')}</b><br><span class="muted">${esc(me.email || '')}</span></p>`,
       footer: `${close}<button type="button" class="btn accent" data-out>${icon('log-out', 'i16')}ออกจากระบบ</button>` });
@@ -202,29 +208,34 @@
     return `<a class="hub-find-row" href="${esc(menuHref(m))}"><span class="grow"><b>${esc(m[1])}</b></span><span class="badge hub-b-${d.id}">${esc(d.name)}</span>${icon('chevron-right', 'i16')}</a>`; }).join('')
     : UI.empty('ไม่พบเมนูที่ตรงกับคำค้น', 'search');
   function findMenu(start = '') {
-    const d = UI.dialog({ title: 'ค้นหาเมนูของทุกฝ่าย', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+    const d = UI.dialog({ title: 'ค้นหาเมนูของทุกฝ่าย', onSubmit: () => {
+      out.querySelector('a')?.click();
+      return false; // keep the result attached until the document click handler marks the department link
+    }, footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
       body: `<div class="field"><input class="input" id="hub-q" type="search" autocomplete="off" placeholder="พิมพ์ชื่องาน เช่น ซ่อม, นิเทศ, ขออนุญาต" aria-label="ค้นหาเมนู" value="${esc(start)}"></div>
         <p class="muted small" style="margin:6px 0">เมนูจะเปิดในเว็บของฝ่ายนั้น · ใช้ได้ตามสิทธิ์ที่ฝ่ายตั้งไว้</p><div class="hub-find" id="hub-find" role="list"></div>` });
     const inp = d.form.querySelector('#hub-q'), out = d.form.querySelector('#hub-find');
     // owner, 13 Dec 2026: nothing listed until something is typed
     const draw = () => { out.innerHTML = inp.value.trim() ? menuRows(findIn(inp.value)) : ''; UI.refreshIcons(); };
     inp.addEventListener('input', draw);
-    // Enter = open the first result
-    d.form.addEventListener('submit', (e) => { e.preventDefault(); const a = out.querySelector('a'); if (a) location.href = a.href; });
     draw(); setTimeout(() => inp.focus(), 50);
   }
 
   async function staffPage(p) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
-    const c = counts = (await rpc('hub_my_counts').catch(() => null)) || {};
+    const fresh = await rpc('hub_my_counts').catch(() => null);
+    if (me?.id !== p.id) counts = {};
+    if (fresh) counts = fresh;
+    countWarning = fresh ? '' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
+      (Object.keys(counts).length ? ' · แสดงค่าล่าสุด' : '') + '</div>';
     me = p;
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
       <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
-      ${window.Push ? Push.slot() : ''}<div class="hub-tiles">${DEPTS.map((d) => tile(d, c[d.id] || 0)).join('')}</div>
+      ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-tiles">${DEPTS.map((d) => tile(d, counts[d.id] || 0)).join('')}</div>
       <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย</p></div>${tabBar()}`;
     UI.refreshIcons();
-    if (window.Push) { Push.fillAll($('#hub')); Push.badge(DEPTS.reduce((t, d) => t + (c[d.id] || 0), 0)); }
+    if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
   }
   /* ---- student page (owner, 13 Dec 2026: "ไม่อยากให้ไปเด้งที่ Student Life … เป็นศูนย์กลางให้ดึงฟังก์ชั่นของแต่ละฝ่าย"; "ให้ผู้ใช้งานและผู้พัฒนาระบบใช้งานได้ง่าย"):
      the hub loads Student Life's OWN student-page module (window.Parent, the one behind its #/parent) and shows it here, so every student function
@@ -233,21 +244,32 @@
   const SLB = window.HUB_SL || '../Student-Affairs---Thk/';
   // not needed for the student page: version bar, staff boot, staff-only apps, push (its service worker lives on Student Life's own path)
   const SL_SKIP = /\/(version|main|apikeys|help|feedback|gate|push)\.js/;
+  const scripts = new Map();
+  function loadScript(src) {
+    if (!scripts.has(src)) scripts.set(src, new Promise((ok, bad) => {
+      const e = document.createElement('script');
+      e.async = false;
+      e.src = src;
+      e.onload = ok;
+      e.onerror = () => { scripts.delete(src); e.remove(); bad(new Error('โหลดสคริปต์ไม่สำเร็จ')); };
+      document.body.appendChild(e);
+    }));
+    return scripts.get(src);
+  }
   let slReady = null;
   const loadSL = () => slReady || (slReady = (async () => {
     const html = await (await fetch(SLB, { cache: 'no-cache' })).text();
     const css = (html.match(/href="(css\/styles\.css[^"]*)"/) || [])[1];
-    if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = SLB + css; document.head.insertBefore(l, document.querySelector('link[href^="css/hub.css"]')); }
+    if (css && ![...document.querySelectorAll('link')].some(l => l.getAttribute('href') === SLB + css)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = SLB + css; document.head.insertBefore(l, document.querySelector('link[href^="css/hub.css"]')); }
     // all files download at once; async = false keeps them running in the page's order (was one after another: 28 round trips)
-    await Promise.all([...html.matchAll(/<script[^>]+src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((s) => !SL_SKIP.test(s)).map((s) =>
-      new Promise((ok, bad) => { const e = document.createElement('script'); e.async = false; e.src = SLB + s; e.onload = ok; e.onerror = () => bad(new Error('โหลดไม่สำเร็จ: ' + s)); document.body.appendChild(e); })));
+    await Promise.all([...html.matchAll(/<script[^>]+src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((s) => !SL_SKIP.test(s)).map((s) => loadScript(SLB + s)));
     if (!window.Parent || !window.Parent.render) throw new Error('ไม่พบหน้านักเรียนของ Student Life');
   })().catch((e) => { slReady = null; throw e; }));
 
   // the hub's name / logo on top
   function dress(root) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png?v=20261213y'; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png' + stamp; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา`;
@@ -276,13 +298,13 @@
   };
   let acSc = null;   // shortcuts of this page's life (links change rarely; a sign-out reloads the page)
   function mountAcad(root) {
-    if (!window.AcadStudent) return;
+    if (!window.AcadStudent?.render) return;
     const el = document.createElement('div'); el.id = 'hub-acad';
     const h = root.querySelector('.pv-child > .pv-hero'), main = root.querySelector('.pv-main');
     if (h) h.after(el); else if (main) main.prepend(el); else return;
-    AcadStudent.render(el, { sb, shortcuts: false }).catch(() => {});
+    Promise.resolve().then(() => AcadStudent.render(el, { sb, shortcuts: false })).catch(() => {});
     if (!AcadStudent.shortcuts) return;
-    (acSc || (acSc = AcadStudent.shortcuts(sb).catch(() => { acSc = null; return []; }))).then((list) => {
+    (acSc || (acSc = Promise.resolve().then(() => AcadStudent.shortcuts(sb)).catch(() => { acSc = null; return []; }))).then((list) => {
       root.querySelectorAll('.pv-child').forEach((sec) => {
         const q = sec.querySelector('.pv-quick');
         if (!q || !q.isConnected) return;
@@ -297,10 +319,23 @@
   }
   async function studentPage() {
     const hub = $('#hub');
-    // a TK-Academic failure must not hide Student Life's page
-    await Promise.all([loadSL(), loadAC().catch(() => null)]);
-    // Student Life's gate(html) fills its #gate element (parent.js binds everything inside #gate), so the page goes in a #gate inside #hub
-    return Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); });
+    const academic = within(loadAC(), 8000).catch(() => null);
+    try {
+      await within(loadSL(), 20000);
+      await within(Parent.render((html) => { hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 20000);
+    } catch {
+      hub.innerHTML = head('', 'นักเรียน / ผู้ปกครอง') + '<div class="card hub-card" role="alert"><p>โหลดหน้านักเรียนไม่สำเร็จ</p><button type="button" class="btn primary" style="min-height:44px" data-retry>ลองใหม่</button></div>';
+      UI.refreshIcons();
+      hub.querySelector('[data-retry]').onclick = (e) => { e.currentTarget.disabled = true; boot(); };
+      return;
+    }
+    await academic;
+    if (!hub.querySelector('#hub-acad')) mountAcad(hub);
+  }
+  function within(p, ms) {
+    let timer;
+    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
+    return Promise.race([p, limit]).finally(() => clearTimeout(timer));
   }
 
   /* ---- start ---- */
@@ -323,6 +358,7 @@
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
   // 13 Dec 2026: the page reloaded still signed in), so the local session is always cleared too
   async function signOut() {
+    try { if (window.Push && Push.off) await within(Push.off(), 4000); } catch (e) { /* never block sign-out */ }
     try { await sb.auth.signOut(); } catch (e) { /* server side may be gone already */ }
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* */ }
     location.reload();
@@ -344,7 +380,7 @@
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url) || !current) return; if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, _test: { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, _test: { within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) history.replaceState(null, '', location.pathname);
   boot().then(() => { if (startGo) go(startGo, startTag); });

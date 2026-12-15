@@ -27,12 +27,23 @@
     const r = reg || (await navigator.serviceWorker.getRegistration());
     return r ? r.pushManager.getSubscription() : null;
   }
+  let checked, confirmation;
+  async function confirmDevice(s) {
+    const j = s.toJSON();
+    await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent, p_app: 'hub' });
+  }
   async function state() {
     if (framed()) return 'framed';
     if (ios() && !standalone()) return 'ios';
     if (!able()) return 'unsupported';
     if (Notification.permission === 'denied') return 'denied';
-    return Notification.permission === 'granted' && (await sub()) ? 'on' : 'off';
+    const s = Notification.permission === 'granted' && await sub();
+    if (!s) return 'off';
+    if (checked !== s.endpoint) {
+      checked = s.endpoint;
+      confirmation = confirmDevice(s).then(() => 'on', () => 'off');
+    }
+    return confirmation;
   }
   const bytes = (b64) => { const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
   async function enable() {
@@ -43,14 +54,19 @@
     if (!key) throw new Error('ระบบแจ้งเตือนยังไม่พร้อม ลองใหม่ภายหลัง');
     await navigator.serviceWorker.ready;
     let s = await r.pushManager.getSubscription();
+    const created = !s;
     if (!s) {
       try { s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) }); } catch (e) {
         if (navigator.brave || /push service error/i.test(e.message || '')) throw new Error(BRAVE);
         throw e;
       }
     }
-    const j = s.toJSON();
-    await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent, p_app: 'hub' });
+    checked = s.endpoint;
+    confirmation = confirmDevice(s).then(() => 'on', () => 'off');
+    if (await confirmation === 'off') {
+      if (created) { try { await s.unsubscribe(); } catch { /* still offer retry */ } }
+      throw new Error('บันทึกเครื่องไม่สำเร็จ ลองอีกครั้ง');
+    }
   }
 
   const slot = () => '<div class="push-slot" data-push-slot></div>';
@@ -82,13 +98,17 @@
   const fillAll = (root) => (root || document).querySelectorAll('[data-push-slot]').forEach(fill);
 
   // red number on the installed app's icon: the page sets it to its own count; the worker adds 1 per notification while closed
-  let lastBadge = -1;
   function badge(n) {
     n = Math.max(0, Number(n) || 0);
-    if (n === lastBadge) return;
-    lastBadge = n;
     try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* not supported */ }
     try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ badge: n }); } catch (e) { /* no worker */ }
   }
-  window.Push = { register, state, enable, slot, fill, fillAll, badge };
+  // sign-out on a shared phone: the next person must not get this account's notifications (row removed while still signed in)
+  async function off() {
+    const s = able() && await sub().catch(() => null);
+    if (!s) return;
+    try { await rpc('push_unsubscribe', { p_endpoint: s.endpoint }); } catch (e) { /* signed out already: the browser unsubscribe still stops delivery */ }
+    try { await s.unsubscribe(); } catch (e) { /* */ }
+  }
+  window.Push = { register, state, enable, slot, fill, fillAll, badge, off };
 })();

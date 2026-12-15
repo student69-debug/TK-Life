@@ -2,13 +2,13 @@
 <!-- Layout check with a fake database: tools/shot.sh opens this as ?as=signin|staff|student at 375 / 768 / 1280 px.
      The real index.html markup + css + js, only window.supabase is replaced. Fake names only. -->
 <html lang="th"><head><base href="../"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/hub.css"></head>
 <body><main id="hub" class="hub"></main><div id="dialog-root"></div><div class="toasts" id="toasts"></div>
 <pre id="out" style="position:fixed;left:-9999px"></pre>
-<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script>
-  window.HUB_SL = '/student-affairs-web/';
+  const params = new URLSearchParams(location.search);
+  const slfail = params.has('slfail'), cntfail = params.has('cntfail');
+  window.HUB_SL = slfail ? '/missing/' : '/student-affairs-web/';
   window.HUB_AC = '/THK-Academic/';  // the test server serves D:\Ai\claude, where Student Life's folder has its local name
   const errs = []; window.addEventListener('error', (e) => errs.push(e.message)); window.addEventListener('unhandledrejection', (e) => errs.push(String(e.reason && e.reason.message || e.reason)));
   const as = new URLSearchParams(location.search).get('as') || 'signin';
@@ -28,7 +28,7 @@
   const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140, hr: 2 } : null,
     parent_view: { enabled: true, students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }, { id: '23456', prefix: 'เด็กหญิง', first: 'น้องสอง', last: 'ทดสอบ', grade: 1, room: 1, no: 5, advisor: 'ครูสมมติ', score: 100, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }] },
     ol_my_class: [{ name: 'เด็กชายทดสอบ', g: 2, r: 9, url: 'https://line.me/R/ti/g/abcdef' }, { name: 'เด็กหญิงน้องสอง', g: 1, r: 1, url: 'https://line.me/R/ti/g/ghijkl' }] };
-  window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: null }),
+  window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: cntfail && f === 'hub_my_counts' ? new Error('offline') : null }),
     auth: { getSession: () => Promise.resolve({ data: { session: as === 'signin' ? null : { user: { id: 'u1' } } } }), onAuthStateChange() {} } }) };
   window.SA_CONFIG = { supabaseUrl: 'x', supabaseKey: 'y' };
   // student page: tapping a shortcut must open its window HERE (no jump to Student Life)
@@ -36,6 +36,11 @@
   if (as === 'staff') setTimeout(() => {
     { const b = document.querySelector('[data-hub-tb="search"]'); b.click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
       const rows = document.querySelectorAll('#hub-find .hub-find-row').length, d = document.querySelector('#dialog-root .dialog');
+      i.value = 'นิเทศ'; i.dispatchEvent(new Event('input'));
+      sessionStorage.removeItem('tklife-from');
+      document.querySelector('#hub-find a').addEventListener('click', e => e.preventDefault());
+      i.form.requestSubmit();
+      if (!sessionStorage.getItem('tklife-from')) errs.push('enter');
       wins.push('search-ก:' + rows + (d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : '')); document.getElementById('dialog-root').innerHTML = ''; }
     for (const k of ['menu', 'bell', 'me']) {
       const b = document.querySelector('[data-hub-tb="' + k + '"]'); if (!b) { wins.push(k + ':none'); continue; }
@@ -48,7 +53,7 @@
     if (new URLSearchParams(location.search).get('nosearch')) return;
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
   }, 2000);
-  if (as === 'student') setTimeout(() => {
+  if (as === 'student' && !slfail) setTimeout(() => {
     { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('#hub-acad') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
     wins.push('acad:' + document.querySelectorAll('#hub-acad .acs-sec').length + ' sections, slides ' + document.querySelectorAll('#hub-acad .acs-slide').length + ', line box ' + document.querySelectorAll('#hub-acad .acs-room').length + ', line icons per child ' + [...document.querySelectorAll('.pv-child')].map((c) => [...c.querySelectorAll('.pv-quick [data-hub-sc]')].map((a) => a.dataset.hubSc).join('+') || '-').join(' | '));
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
@@ -59,6 +64,11 @@
     }
   }, 2000);
   setTimeout(() => {
+    const retry = document.querySelector('[data-retry]');
+    if (slfail && (!retry || retry.offsetHeight < 44 || !document.querySelector('[data-out]'))) errs.push('retry');
+    if (cntfail && (!document.querySelector('.notice.warn') || document.querySelectorAll('.hub-tile').length !== 4)) errs.push('counts');
+    if (as === 'student' && !slfail && !document.querySelector('.pv-child')) errs.push('student');
+    if (as === 'signin' && !document.querySelector('#si-s')) errs.push('signin');
     const w = document.documentElement.clientWidth, over = [...document.querySelectorAll('#hub *')].filter((e) => e.getBoundingClientRect().right > w + 1);
     const small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile,#hub .acs-btn')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44);
     document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); const c = document.querySelector('[name=cid]'); return i ? 'cid=' + (c && c.type) + '/' + !!(c && c.parentElement.querySelector('.eye')) + ' input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}wins=${wins.join(',') || 0} errs=${errs.length ? errs.join(' | ') : 0} small=${small.map((e) => e.className + ':' + Math.round(e.getBoundingClientRect().height)).join(',') || 0}`;

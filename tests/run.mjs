@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const never = new Promise(() => {});
 const ctx = {
-  console, setInterval: () => 0, setTimeout, URLSearchParams,
+  console, setInterval: () => 0, setTimeout, clearTimeout, URLSearchParams,
   location: { search: '', pathname: '/' }, history: { replaceState() {} },
   document: { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] },
   localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
@@ -74,5 +74,116 @@ t('TK-Academic shortcuts go to the matching child only', () => {
   assert.equal(ids('ม.2/9 เลขที่ 1 12345'), 'line-2-9,all');
   assert.equal(ids('ม.1/1 เลขที่ 3'), 'line-1-1,tt,all');
   assert.equal(ids(''), 'all');
+});
+const check = async (name, fn) => { await fn(); n++; console.log('ok', name); };
+const { within, studentSignIn, loadSL } = ctx.Hub._test;
+await check('push save failure, cleanup, retry and identical badge updates', async () => {
+  let active, removed = 0, fail = true;
+  const messages = [];
+  const sub = { endpoint: 'mock', toJSON: () => ({ endpoint: 'mock', keys: {} }),
+    unsubscribe: async () => { removed++; active = null; } };
+  const reg = { pushManager: { getSubscription: async () => active, subscribe: async () => active = sub } };
+  const env = { UI: ctx.UI, atob, PushManager: {}, location: { protocol: 'https:' },
+    Notification: { permission: 'granted', requestPermission: async () => 'granted' },
+    navigator: { serviceWorker: { register: async () => reg, getRegistration: async () => reg,
+      addEventListener() {}, controller: { postMessage: m => messages.push(m.badge) } } },
+    Hub: { rpc: async fn => { if (fn === 'push_public_key') return 'AA'; if (fail) throw Error('offline'); } } };
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/push.js', import.meta.url), 'utf8'), env);
+  await assert.rejects(env.Push.enable(), /บันทึกเครื่องไม่สำเร็จ/);
+  assert.equal(removed, 1);
+  assert.equal(await env.Push.state(), 'off');
+  fail = false;
+  await env.Push.enable();
+  assert.equal(await env.Push.state(), 'on');
+  env.Push.badge(2); env.Push.badge(2);
+  assert.deepEqual(messages, [2, 2]);
+  const calls = [];
+  env.Hub.rpc = async (fn, a) => { calls.push(fn + ':' + a.p_endpoint); };
+  await env.Push.off(); // sign-out: device row removed, then the browser subscription
+  assert.deepEqual(calls, ['push_unsubscribe:mock']);
+  assert.equal(removed, 2);
+  await env.Push.off(); // nothing left: no call
+  assert.equal(calls.length, 1);
+});
+await check('retry only failed Student Life script', async () => {
+  const seen = [];
+  ctx.fetch = async () => ({ text: async () => '<script src="js/a.js"></script><script src="js/b.js"></script>' });
+  ctx.document.createElement = () => ({ remove() {} });
+  ctx.document.body = { appendChild(e) {
+    seen.push(e.src.split('/').pop());
+    queueMicrotask(seen.length === 2 ? e.onerror : e.onload);
+  } };
+  await assert.rejects(loadSL());
+  ctx.Parent = { render() {} };
+  await loadSL();
+  assert.deepEqual(seen, ['a.js', 'b.js', 'b.js']);
+});
+await check('optional module timeout', async () => {
+  await assert.rejects(within(never, 5), /timeout/);
+  assert.equal(await within(Promise.resolve(1), 100), 1);
+});
+t('consistent local asset versions', () => {
+  const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const versions = ['index.html', 'sw.js', 'manifest.webmanifest'].flatMap(p => {
+    const stamps = read(p).match(/\?v=\w+/g);
+    assert.ok(stamps?.length);
+    return stamps;
+  });
+  assert.equal(new Set(versions).size, 1);
+  assert.doesNotMatch(read('js/app.js'), /\?v=\d{8}/);
+});
+await check('missing token retries, wrong credentials stop immediately', async () => {
+  ctx.setTimeout = fn => fn();
+  for (const status of [200, 401]) {
+    let calls = 0;
+    ctx.fetch = async () => { calls++; return { status, ok: status === 200, json: async () => ({}) }; };
+    await assert.rejects(studentSignIn('', ''), status === 200 ? /ระบบไม่ว่าง/ : /ไม่ถูกต้อง/);
+    assert.equal(calls, status === 200 ? 3 : 1);
+  }
+});
+await check('counts survive refresh failure only for the same account, no false zero badge', async () => {
+  const hub = {}, badges = [];
+  let data = { life: 7 };
+  const env = { ...ctx, document: { ...ctx.document, querySelector: () => hub },
+    UI: { ...ctx.UI, refreshIcons() {} }, Push: { register() {}, slot: () => '', fillAll() {}, badge: n => badges.push(n) },
+    supabase: { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} },
+      rpc: async () => ({ data, error: !data }) }) } };
+  env.window = env;
+  const source = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source.replace('_test: {', '_test: { staffPage, studentPage, findMenu,'), env);
+  const { staffPage, studentPage, findMenu } = env.Hub._test;
+  await staffPage({ id: 'a' });
+  data = null;
+  await staffPage({ id: 'a' });
+  assert.match(hub.innerHTML, /แสดงค่าล่าสุด/);
+  assert.match(hub.innerHTML, /แจ้งเตือนใหม่ 7/);
+  await staffPage({ id: 'b' });
+  assert.doesNotMatch(hub.innerHTML, /แสดงค่าล่าสุด|แจ้งเตือนใหม่ 7/);
+  assert.deepEqual(badges, [7]);
+  const retry = {};
+  hub.querySelector = () => retry;
+  env.fetch = async () => { throw Error('offline'); };
+  await studentPage();
+  assert.match(hub.innerHTML, /data-out/);
+  assert.match(hub.innerHTML, /ลองใหม่/);
+  assert.equal(typeof retry.onclick, 'function');
+  let submit, clicked = false;
+  const field = { focus() {}, value: '', addEventListener() {}, querySelector: () => ({ click() { clicked = true; } }) };
+  env.UI.dialog = options => { submit = options.onSubmit; return { form: { querySelector: () => field } }; };
+  findMenu();
+  assert.equal(submit(), false);
+  assert.ok(clicked);
+});
+const { validShot } = await import('../tools/shot-result.mjs');
+t('screen checker rejects missing results, overflow and JavaScript errors', () => {
+  for (const w of [375, 768, 1280]) {
+    const line = `staff w=${w} scroll=${w} over=0 wins=0 errs=0 small=example:40`;
+    assert.ok(validShot(line, w));
+    for (const bad of ['', line.replace('over=0', 'over=1'), line.replace('errs=0', 'errs=broken'),
+      line.replace('scroll=' + w, 'scroll=' + (w + 1)), line.replace('wins=0', 'wins= WIDE')]) {
+      assert.equal(validShot(bad, w), false);
+    }
+  }
 });
 console.log(`\n${n} passed`);

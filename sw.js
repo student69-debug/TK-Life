@@ -40,7 +40,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
   e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK Life', {
-    body: d.body || '', icon: 'img/icon-192.png?v=20261213y', badge: 'img/favicon.png?v=20261213y', lang: 'th',
+    body: d.body || '', icon: 'img/icon-192.png?v=20261215d', badge: 'img/favicon.png?v=20261215d', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url, tag: typeof d.tag === 'string' ? d.tag : '' },
   }), getBadge().then((n) => setBadge(n + 1))]));
 });
