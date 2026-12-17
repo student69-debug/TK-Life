@@ -71,9 +71,9 @@
     hub.innerHTML = `<div class="auth">
       <aside class="auth-hero">
         <div class="auth-art" aria-hidden="true">${HERO_ART.map((a, i) => `<div class="auth-slide${i ? '' : ' on'}">${a}</div>`).join('')}</div>
-        <div class="auth-hero-top"><div class="brand-mark hub-mark-clear"><img src="img/hub-mark-clear.png${stamp}" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>TK Life · ศูนย์รวมทุกฝ่าย</span></div></div>
+        <div class="auth-hero-top"><div class="brand-mark hub-mark-clear"><img src="img/hub-mark-clear.png${stamp}" alt=""></div><div><b>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</b><span>ศูนย์รวมทุกฝ่าย</span></div></div>
         <div class="auth-hero-body">
-          <span class="auth-pill">${icon('sparkles', 'i16')} TK Life</span>
+          <span class="auth-pill">${icon('sparkles', 'i16')} ศูนย์รวมทุกฝ่าย</span>
           <div class="auth-title">ทุกฝ่ายของโรงเรียน<br><em>ครบในที่เดียว</em></div>
           <p class="auth-lead">นักเรียนรับข่าวสารและเมนูของทุกฝ่ายในหน้าเดียว · ครูเข้าเว็บของแต่ละฝ่าย พร้อมแจ้งเตือนของทุกฝ่าย ด้วยบัญชีเดียวกับ Student Life</p>
           <div class="auth-chips">${HERO_ICONS.map(([ic, t]) => `<span>${icon(ic, 'i16')}${t}</span>`).join('')}</div>
@@ -84,7 +84,7 @@
       <section class="auth-side">
         <div class="auth-side-top">${icon('shield-check', 'i16')}<span>ข้อมูลเข้ารหัส · เห็นเฉพาะส่วนที่มีสิทธิ์</span></div>
         <div class="auth-form-wrap"><div class="auth-form hub-box">
-          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png${stamp}" alt="TK Life"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ TK Life · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
+          <div class="auth-welcome"><div class="auth-logo"><img src="img/logo-full.png${stamp}" alt="ศูนย์รวมทุกฝ่าย"></div><h2>ยินดีต้อนรับ</h2><p class="muted">เข้าสู่ศูนย์รวมทุกฝ่าย · โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</p></div>
           <div class="login-tabs" role="tablist"><button type="button" class="${stu ? 'on' : ''}" data-si="stu" role="tab" aria-selected="${stu}">${icon('graduation-cap', 'i16')}นักเรียน</button><button type="button" class="${stu ? '' : 'on'}" data-si="staff" role="tab" aria-selected="${!stu}">${icon('briefcase', 'i16')}ครู / บุคลากร</button></div>
           ${msg ? `<div class="notice warn">${esc(msg)}</div>` : ''}
           <form class="hub-f" id="si-s" novalidate${stu ? '' : ' hidden'}>
@@ -101,7 +101,7 @@
             <button type="button" class="btn auth-google" id="si-g"><span class="g">${GOOGLE_G}</span><span>เข้าสู่ระบบด้วยบัญชี Google</span></button>
             <p class="muted small">ยังไม่มีบัญชี / ลืมรหัสผ่าน: ทำที่ <a href="../Student-Affairs---Thk/">Student Life</a> แล้วกลับมาที่หน้านี้</p></form>
         </div></div>
-        <div class="auth-foot">© 2569 โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม · TK Life</div>
+        <div class="auth-foot">© 2569 โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</div>
       </section></div>`;
     UI.refreshIcons();
     // slides change every 6 s (not with reduced motion); dots switch them
@@ -172,7 +172,7 @@
   }
 
   /* ---- pages ---- */
-  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png${stamp}" alt="" width="40" height="40"><div class="grow"><b>TK Life</b><span class="muted small">${esc(sub)}</span></div>
+  const head = (name, sub) => `<header class="hub-top"><img src="img/hub-mark.png${stamp}" alt="" width="40" height="40"><div class="grow"><b>ศูนย์รวมทุกฝ่าย</b><span class="muted small">${esc(sub)}</span></div>
     <span class="hub-me">${esc(name)}</span><button type="button" class="icon-btn" data-out title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('log-out')}</button></header>`;
   const hello = () => { const h = new Date(Date.now() + 7 * 36e5).getUTCHours(); return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'; };
 
@@ -207,16 +207,17 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
-    ['17 ธ.ค. 2569', 'โลโก้ใหม่ของ TK Life (ไอคอนแอป แท็บเบราว์เซอร์ หน้าเข้าสู่ระบบ และหัวหน้า) · ยังไม่ใส่ข้อความใต้โลโก้'],
+    ['17 ธ.ค. 2569', 'ใช้ชื่อชั่วคราว "ศูนย์รวมทุกฝ่าย" ระหว่างรอผู้บริหารพิจารณาชื่อ'],
+    ['17 ธ.ค. 2569', 'โลโก้ใหม่ (ไอคอนแอป แท็บเบราว์เซอร์ หน้าเข้าสู่ระบบ และหัวหน้า) · ยังไม่ใส่ข้อความใต้โลโก้'],
     ['17 ธ.ค. 2569', 'หน้าครูแบ่งเป็นหมวดตามฝ่าย (กิจการนักเรียน วิชาการ บริหารทั่วไป บริหารงานบุคคล) แต่ละหมวดมีไอคอนเมนูให้กดเข้าหน้านั้นได้ทันที ฝ่ายเป็นคนเลือกไอคอนเอง · ปุ่ม "เข้าแอป" ไปหน้าแรกของฝ่าย'],
     ['15 ธ.ค. 2569', 'ออกจากระบบแล้วปิดการแจ้งเตือนของเครื่องนั้นด้วย (รวมออกจากระบบที่เว็บฝ่ายอื่นบนเครื่องเดียวกัน) · กดแจ้งเตือนก่อนเข้าสู่ระบบ เข้าเสร็จแล้วพาไปหน้านั้นให้ · เน็ตช้าหรือเว็บฝ่ายอื่นล่ม หน้าไม่ค้าง มีปุ่มลองใหม่'],
-    ['15 ธ.ค. 2569', 'กดเข้าเว็บของฝ่ายจาก TK Life แล้ว ปุ่มหน้าแรกของฝ่ายพากลับมาที่ TK Life (เมื่อฝ่ายนั้นรองรับ) · ตัวเลขแจ้งเตือนฝ่ายวิชาการหายเมื่อเปิดกระดิ่งของวิชาการแล้ว'],
+    ['15 ธ.ค. 2569', 'กดเข้าเว็บของฝ่ายจากหน้าเลือกฝ่ายแล้ว ปุ่มหน้าแรกของฝ่ายพากลับมาหน้าเลือกฝ่าย (เมื่อฝ่ายนั้นรองรับ) · ตัวเลขแจ้งเตือนฝ่ายวิชาการหายเมื่อเปิดกระดิ่งของวิชาการแล้ว'],
     ['14 ธ.ค. 2569', 'เพิ่มฝ่ายบริหารงานบุคคล (TK HR) พร้อมตัวเลขแจ้งเตือนและเมนูในช่องค้นหา · แจ้งเตือนเมื่อมีการเข้าสู่ระบบบัญชีครู / บุคลากร · หน้านักเรียนเปิดเร็วขึ้น'],
     ['14 ธ.ค. 2569', 'หน้านักเรียนมีข่าวสารฝ่ายวิชาการแบบสไลด์ และไอคอนกลุ่ม LINE ห้องเรียนแยกตามบุตรหลานแต่ละคน'],
-    ['13 ธ.ค. 2569', 'ชื่อใหม่ TK Life และโลโก้ใหม่ · ติดตั้งเป็นแอปได้ มีการแจ้งเตือนและตัวเลขแดงบนไอคอน · ค้นหาเมนูของทุกฝ่าย · แถบเมนูด้านล่างสำหรับครู'],
+    ['13 ธ.ค. 2569', 'ชื่อและโลโก้ใหม่ · ติดตั้งเป็นแอปได้ มีการแจ้งเตือนและตัวเลขแดงบนไอคอน · ค้นหาเมนูของทุกฝ่าย · แถบเมนูด้านล่างสำหรับครู'],
   ];
   function whatsNew() {
-    UI.dialog({ title: 'มีอะไรใหม่ใน TK Life', footer: '<button type="button" class="btn ghost" style="min-height:44px" data-close>ปิด</button>',
+    UI.dialog({ title: 'มีอะไรใหม่', footer: '<button type="button" class="btn ghost" style="min-height:44px" data-close>ปิด</button>',
       body: `<ul class="hub-news">${CHANGES.map(([d, t]) => `<li><b>${esc(d)}</b><br>${esc(t)}</li>`).join('')}</ul>` });
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-new]')) { e.preventDefault(); whatsNew(); } });
@@ -320,10 +321,10 @@
   // the hub's name / logo on top
   function dress(root) {
     const top = root.querySelector('.pv-top .brand-row');
-    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png' + stamp; if (b) b.textContent = 'TK LIFE'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
+    if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png' + stamp; if (b) b.textContent = 'ศูนย์รวมทุกฝ่าย'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
-    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ใน TK Life · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button>`;
+    if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ในที่เดียว · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button>`;
   }
   /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
      css/student-module.css, ?v= read from its live index.html). Whatever TK-Academic adds there shows here with no change in the hub. ---- */

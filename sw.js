@@ -42,8 +42,8 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
   const url = typeof d.url === 'string' && /^#\//.test(d.url) ? d.url : '#/';
-  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'TK Life', {
-    body: d.body || '', icon: 'img/icon-192.png?v=20261217f', badge: 'img/favicon.png?v=20261217f', lang: 'th',
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'ศูนย์รวมทุกฝ่าย', {
+    body: d.body || '', icon: 'img/icon-192.png?v=20261217g', badge: 'img/favicon.png?v=20261217g', lang: 'th',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url, tag: typeof d.tag === 'string' ? d.tag : '' },
   }), queueBadge(() => getBadge().then((n) => setBadge(n + 1)))]));
 });

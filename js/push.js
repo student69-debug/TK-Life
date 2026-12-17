@@ -79,7 +79,7 @@
     if (st === 'unsupported' || st === 'on') { box.innerHTML = ''; return; }
     box.innerHTML = st === 'off' ? line('bell', 'info', `<b>รับการแจ้งเตือนบนเครื่องนี้</b> · ${esc('แจ้งเรื่องจากทุกฝ่ายในแอปเดียว')} แม้ไม่ได้เปิดแอป และมีตัวเลขสีแดงบนไอคอน`, btn('on', 'เปิดการแจ้งเตือน', 'primary'))
       : st === 'framed' ? line('bell', 'info', '<b>การแจ้งเตือน</b> เปิดได้เมื่อเข้าจากลิงก์หลัก', `<a class="btn primary sm" href="${MAIN}" target="_blank" rel="noopener">เปิดลิงก์หลัก</a>`)
-      : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิด TK Life จากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
+      : st === 'ios' ? line('smartphone', 'info', `<b>iPhone / iPad:</b> กดปุ่มแชร์ ${icon('share', 'i16')} → <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วเปิดจากไอคอนนั้น จึงเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)`)
       : line('bell-off', 'warn', '<b>เครื่องนี้บล็อกการแจ้งเตือนไว้</b> · เปิดได้ที่การตั้งค่าเว็บไซต์ / การตั้งค่าแอป → การแจ้งเตือน → อนุญาต แล้วเปิดแอปใหม่');
     UI.refreshIcons();
     box.querySelectorAll('[data-push]').forEach((b) => b.addEventListener('click', async () => {
