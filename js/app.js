@@ -63,7 +63,7 @@
 
   function signInScreen(msg, stu) {
     stu = stu ?? ls.get('hub-si') !== 'staff';   // students are the majority: their tab first
-    current = null; pageGen++;
+    current = null; pageGen++; bootGen++;
     const field = (ic, inner, eye) => `<div class="input-ic">${icon(ic, 'i16')}${inner}${eye ? `<button type="button" class="eye" data-eye aria-label="แสดงรหัสผ่าน">${icon('eye', 'i16')}</button>` : ''}</div>`;
     if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
     const hub = $('#hub');
@@ -117,7 +117,7 @@
       box.querySelectorAll('[data-k]').forEach((b) => { b.textContent = Number(data[b.dataset.k] || 0).toLocaleString('th-TH'); });
     }, () => { box.hidden = true; });
     const g = $('#hub');
-    g.querySelectorAll('[data-si]').forEach((b) => b.addEventListener('click', () => { ls.set('hub-si', b.dataset.si); signInScreen('', b.dataset.si === 'stu'); }));
+    g.querySelectorAll('[data-si]').forEach((b) => b.addEventListener('click', () => { if (signing) return UI.toast(BUSY, 'error'); ls.set('hub-si', b.dataset.si); signInScreen('', b.dataset.si === 'stu'); }));
     g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
       const i = b.parentElement.querySelector('input'), show = i.type === 'password';
       i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
@@ -126,9 +126,10 @@
     $('#si').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]');
       if (!f.checkValidity()) { f.reportValidity(); return; }
+      if (signing) return UI.toast(BUSY, 'error');
       b.disabled = true; ls.set('sa-remember', f.remember.checked ? '1' : '0');
       let error;
-      try { ({ error } = await within(sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }), 20000)); }
+      try { ({ error } = await within(hold(sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value })), 20000)); }
       catch (x) { b.disabled = false; return UI.toast('เชื่อมต่อไม่ได้ ลองอีกครั้ง', 'error'); }
       b.disabled = false;
       if (error) return UI.toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
@@ -137,12 +138,17 @@
     $('#si-s').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]');
       if (!f.checkValidity()) { f.reportValidity(); return; }
+      if (signing) return UI.toast(BUSY, 'error');
       b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ…';
-      try { await studentSignIn(f.sid.value.trim(), f.cid.value.trim().toUpperCase()); ls.set('sa-login-at', String(Date.now())); boot(); }
+      try { await hold(studentSignIn(f.sid.value.trim(), f.cid.value.trim().toUpperCase())); ls.set('sa-login-at', String(Date.now())); boot(); }
       catch (err) { b.disabled = false; b.innerHTML = 'เข้าสู่ระบบ ' + icon('arrow-right', 'i16'); UI.refreshIcons(); UI.toast(err.message, 'error'); }
     });
     $('#si-g').addEventListener('click', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
   }
+  // one sign-in at a time: both forms share sa-remember and one session, and a request cut by within() still runs on
+  let signing = 0;
+  const BUSY = 'กำลังเข้าสู่ระบบอยู่ รอสักครู่';
+  const hold = (p) => { signing++; Promise.resolve(p).catch(() => {}).finally(() => { signing--; }); return p; };
   // students: the hidden account of Student Life's นักเรียน tab (edge function parent-activate checks student id + national id)
   async function studentSignIn(studentId, cid) {
     let last;
@@ -152,7 +158,7 @@
         const body = await res.json().catch(() => ({}));
         if (res.ok && body?.token) {
           ls.set('sa-remember', '1');
-          const r = await within(sb.auth.verifyOtp({ token_hash: body.token, type: 'email' }), 15000);
+          const r = await within(hold(sb.auth.verifyOtp({ token_hash: body.token, type: 'email' })), 15000);
           if (!r.error) return;
           last = new Error('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง');
         } else if (res.status === 429) throw Object.assign(new Error('ใส่ผิดหลายครั้ง ระบบล็อกไว้ชั่วคราว ลองใหม่ภายหลัง'), { final: true });
@@ -365,14 +371,17 @@
   }
 
   /* ---- start ---- */
-  let current = null;
+  let current = null, bootGen = 0;
   async function boot() {
+    const g = ++bootGen;  // a slower, older boot (profile answer after a newer sign-in screen) must not paint over it
     try {
       const { data: { session }, error: sessionError } = await sb.auth.getSession();
+      if (g !== bootGen) return;
       // signed out on another department's site while TK Life was closed: stop this device too. Only with "remember me" on: without it the
       // session lives in the tab and is gone after closing the app on purpose, and that person still wants their notifications
       if (!session) { if (remembers() && !sessionError && navigator.onLine !== false) pushOff(); return signInScreen(); }
       const { data: p, error } = await within(sb.from('profiles').select('id,name,email,role,app_access').eq('id', session.user.id).maybeSingle(), 15000);
+      if (g !== bootGen) return;
       if (error) throw error;
       if (!p) return signInScreen();
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
@@ -381,18 +390,20 @@
       if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
       $('#hub').className = 'hub';
       await (p.role === 'parent' ? studentPage() : staffPage(p));
+      if (g !== bootGen) return;
       // a tapped notification opened TK Life signed out: follow it once the person is in
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
       if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
-    } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
+    } catch (e) { if (g === bootGen) signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
   // 13 Dec 2026: the page reloaded still signed in), so the local session is always cleared too
+  const TOKEN_KEY = 'sb-' + (SA_CONFIG.supabaseUrl.match(/^https?:\/\/([^.]+)\./) || [])[1] + '-auth-token';  // this project's key only
   async function signOut() {
     try { if (window.Push && Push.off) await within(Push.off(), 4000); } catch (e) { /* never block sign-out */ }
     try { await within(sb.auth.signOut(), 5000); } catch (e) { /* server side may be gone already, or too slow */ }
     try { await within(sb.auth.signOut({ scope: 'local' }), 3000); } catch (e) { /* */ }
-    for (const st of [localStorage, sessionStorage]) { try { Object.keys(st).filter((k) => /^sb-.+-auth-token/.test(k)).forEach((k) => st.removeItem(k)); } catch (e) { /* */ } }
+    for (const st of [localStorage, sessionStorage]) { try { Object.keys(st).filter((k) => k.startsWith(TOKEN_KEY)).forEach((k) => st.removeItem(k)); } catch (e) { /* */ } }
     location.reload();
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
@@ -415,7 +426,7 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, _test: { within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, _test: { boot, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();

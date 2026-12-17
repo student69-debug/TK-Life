@@ -188,6 +188,27 @@ await check('counts survive refresh failure only for the same account, no false 
   assert.deepEqual(JSON.parse(kept['tklife-go']).slice(0, 2), ['#/sv/1', 'sv-issue']);
   assert.ok(Date.now() - JSON.parse(kept['tklife-go'])[2] < 5000);
 });
+await check('an older boot never paints over a newer one', async () => {
+  const answers = [];
+  let draws = 0;
+  const env = { ...ctx, document: { ...ctx.document, querySelector: () => ({}) }, UI: { ...ctx.UI, refreshIcons() {} },
+    supabase: { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }), onAuthStateChange() {} },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => new Promise(r => answers.push(r)) }) }) }),
+      rpc: async () => { draws++; return { data: {}, error: null }; } }) } };
+  env.setTimeout = setTimeout; env.clearTimeout = clearTimeout;
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  const { boot } = env.Hub._test;
+  await new Promise(r => setTimeout(r, 0));   // the boot app.js starts by itself
+  const second = boot();
+  await new Promise(r => setTimeout(r, 0));
+  answers[0]({ data: { id: 'a', role: 'teacher' }, error: null });   // the older answer arrives late
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(draws, 0);
+  answers[1]({ data: { id: 'a', role: 'teacher' }, error: null });
+  await second;
+  assert.equal(draws, 1);
+});
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {
