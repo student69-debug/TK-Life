@@ -40,14 +40,14 @@ window.HUB_MENUS = [
   ['academic', 'สอนแทนของฉัน', 'sub/mine', 'สอนแทน'],
   ['academic', 'ตั้งค่านิเทศ', 'sv/settings', 'ผู้ดูแล'],
   ['academic', 'ผู้ดูแลเว็บ THK-Academic', 'admins', 'สิทธิ์'],
-  // บริหารทั่วไป · THK-Repair
-  ['general', 'หน้าแรก THK-Repair', '', 'ภาพรวม'],
+  // บริหารทั่วไป · TK ONE SERVICES (was THK-Repair, renamed 16 Dec 2026)
+  ['general', 'หน้าแรก TK ONE SERVICES', '', 'ภาพรวม แจ้งซ่อม THK-Repair'],
   ['general', 'แจ้งซ่อม', 'new', 'ซ่อม ไฟฟ้า แอร์ ประปา'],
   ['general', 'คำร้องแจ้งซ่อมของฉัน', 'mine', 'ซ่อม'],
   ['general', 'รออนุมัติแจ้งซ่อม', 'approve', 'ซ่อม อนุมัติ'],
   ['general', 'งานของช่าง', 'work', 'ซ่อม ช่าง'],
   ['general', 'ทุกรายการแจ้งซ่อม', 'all', 'ซ่อม'],
-  ['general', 'ผู้ใช้และสิทธิ์ THK-Repair', 'roles', 'สิทธิ์ ผู้ดูแล'],
+  ['general', 'ผู้ใช้และสิทธิ์ TK ONE SERVICES', 'roles', 'สิทธิ์ ผู้ดูแล'],
   // บริหารงานบุคคล · TK HR (14 Dec 2026)
   ['hr', 'หน้าแรก TK HR', '', 'ฝ่ายบุคคล งานบุคคล HR'],
   ['hr', 'ข้อมูลของฉัน', 'me', 'ประวัติ ข้อมูลส่วนตัว บุคคล HR'],

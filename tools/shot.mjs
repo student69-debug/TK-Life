@@ -12,7 +12,7 @@ const server = createServer(async (req, res) => {
   try {
     let path = new URL(req.url, 'http://localhost').pathname;
     if (path.endsWith('/')) path += 'index.html';
-    if (!/^\/(THK-Student|THK-Academic|student-affairs-web|THK-Repair|TK-HR)\/(index\.html|tools\/(frame|shot)\.html|(?:js|css|img)\/[\w.-]+)$/.test(path)) throw Error();
+    if (!/^\/(THK-Student|THK-Academic|student-affairs-web|THK-Repair|TK-ONE_SERVICE|TK-HR)\/(index\.html|tools\/(frame|shot)\.html|(?:js|css|img)\/[\w.-]+)$/.test(path)) throw Error();
     const type = types[extname(path)];
     if (!type) throw Error();
     const data = await readFile('..' + path);

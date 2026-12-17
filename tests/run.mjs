@@ -39,7 +39,7 @@ t('deptOf: academic inbox, repair urls, the rest = student affairs', () => {
 t('noticeHref: only #/ routes, always inside the department site', () => {
   assert.equal(noticeHref({ url: '#/apps/nurse?tab=ack' }), '../Student-Affairs---Thk/#/apps/nurse?tab=ack');
   assert.equal(noticeHref({ src: 'academic', url: '#/sv/abc-1' }), '../THK-Academic/#/sv/abc-1');
-  assert.equal(noticeHref({ url: '#/repair' }), '../THK-Repair/');
+  assert.equal(noticeHref({ url: '#/repair' }), '../TK-ONE_SERVICE/');
   assert.equal(noticeHref({ url: 'javascript:alert(1)' }), '../Student-Affairs---Thk/');
   assert.equal(noticeHref({ url: '#/x"><script>' }), '../Student-Affairs---Thk/');
   assert.equal(noticeHref({ url: 'https://evil.example/' }), '../Student-Affairs---Thk/');

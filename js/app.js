@@ -25,7 +25,7 @@
   const DEPTS = [
     { id: 'life', name: 'กิจการนักเรียน', site: 'Student Life', url: '../Student-Affairs---Thk/', ic: 'heart-handshake', logo: '../Student-Affairs---Thk/img/brand.webp' },
     { id: 'academic', name: 'วิชาการ', site: 'THK-Academic', url: '../THK-Academic/', ic: 'book-open', logo: '../THK-Academic/img/logo.png' },
-    { id: 'general', name: 'บริหารทั่วไป', site: 'THK-Repair (แจ้งซ่อม)', url: '../THK-Repair/', ic: 'wrench', logo: '../THK-Repair/img/logo.png' },
+    { id: 'general', name: 'บริหารทั่วไป', site: 'TK ONE SERVICES', url: '../TK-ONE_SERVICE/', ic: 'wrench', logo: '../TK-ONE_SERVICE/img/logo.webp' },
     // ฝ่ายบุคคล (owner, 14 Dec 2026): TK HR, its own developer; counts = public.hr_notices via hub_my_counts 'hr'; pushes tagged hr-…
     { id: 'hr', name: 'บริหารงานบุคคล', site: 'TK HR', url: '../TK-HR/', ic: 'users', logo: '../TK-HR/img/logo.png' },
   ];
@@ -409,7 +409,7 @@
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
   // "came from TK Life" (owner, 15 Dec 2026: a department's bottom-bar หน้าแรก should come back here): one sessionStorage key for this
   // tab (same github.io origin = every department site reads it); each department decides itself to send หน้าแรก to ../TK-Life/
-  const DEPT_URL = /^\.\.\/(Student-Affairs---Thk|THK-Academic|THK-Repair|TK-HR)\//;
+  const DEPT_URL = /^\.\.\/(Student-Affairs---Thk|THK-Academic|TK-ONE_SERVICE|THK-Repair|TK-HR)\//;
   const markFrom = () => { try { sessionStorage.setItem('tklife-from', '1'); } catch (x) { /* private mode: departments keep their own home */ } };
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && DEPT_URL.test(a.getAttribute('href'))) markFrom(); }, true);
   // the student page (Student Life's module) has its own sign-out button #pv-out with the same problem: take it over before it fires
