@@ -207,6 +207,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['17 ธ.ค. 2569', 'หน้าครูแบ่งเป็นหมวดตามฝ่าย (กิจการนักเรียน วิชาการ บริหารทั่วไป บริหารงานบุคคล) แต่ละหมวดมีไอคอนเมนูให้กดเข้าหน้านั้นได้ทันที ฝ่ายเป็นคนเลือกไอคอนเอง · ปุ่ม "เข้าแอป" ไปหน้าแรกของฝ่าย'],
     ['15 ธ.ค. 2569', 'ออกจากระบบแล้วปิดการแจ้งเตือนของเครื่องนั้นด้วย (รวมออกจากระบบที่เว็บฝ่ายอื่นบนเครื่องเดียวกัน) · กดแจ้งเตือนก่อนเข้าสู่ระบบ เข้าเสร็จแล้วพาไปหน้านั้นให้ · เน็ตช้าหรือเว็บฝ่ายอื่นล่ม หน้าไม่ค้าง มีปุ่มลองใหม่'],
     ['15 ธ.ค. 2569', 'กดเข้าเว็บของฝ่ายจาก TK Life แล้ว ปุ่มหน้าแรกของฝ่ายพากลับมาที่ TK Life (เมื่อฝ่ายนั้นรองรับ) · ตัวเลขแจ้งเตือนฝ่ายวิชาการหายเมื่อเปิดกระดิ่งของวิชาการแล้ว'],
     ['14 ธ.ค. 2569', 'เพิ่มฝ่ายบริหารงานบุคคล (TK HR) พร้อมตัวเลขแจ้งเตือนและเมนูในช่องค้นหา · แจ้งเตือนเมื่อมีการเข้าสู่ระบบบัญชีครู / บุคลากร · หน้านักเรียนเปิดเร็วขึ้น'],
@@ -224,9 +225,31 @@
      tap = open that page on the department's own site (its own rights apply). Catalogue: js/menus.js. */
   // owner, 13 Dec 2026 (option ข): a department's "หน้าแรก" (empty route) comes back to this page, where the departments are chosen
   const menuHref = (m) => { const d = dept(m[0]); return !m[2] ? './' : d.url + (/^[\w\-/?=&.%]*$/.test(m[2]) ? '#/' + m[2] : ''); };
-  const findIn = (q) => { const k = q.trim().toLowerCase().replace(/\s+/g, ' '); return (window.HUB_MENUS || []).filter((m) => dept(m[0]) && (!k || (m[1] + ' ' + (m[3] || '')).toLowerCase().includes(k)
+  const findIn = (q) => { const k = q.trim().toLowerCase().replace(/\s+/g, ' '); return DEPTS.flatMap((d) => menusOf(d.id)).filter((m) => (!k || (m[1] + ' ' + (m[3] || '')).toLowerCase().includes(k)
     // a department's name finds all its menus, but only from 3 letters (else "ก" would list every กิจการนักเรียน menu)
     || (k.length >= 3 && (dept(m[0]).name + ' ' + dept(m[0]).site).toLowerCase().includes(k)))); };
+  /* one section per department with its menu icons (owner, 17 Dec 2026, spec docs/specs/2026-12-17-dept-menu-sections-design.md):
+     each department lists its icons in <its url>hub-menu.json [{label, icon, route, words}]; TK Life's own list (js/menus.js) until it does */
+  const cleanMenu = (id, list) => (Array.isArray(list) ? list : []).slice(0, 24).filter((x) => x && typeof x.label === 'string' && x.label.trim() && x.label.length <= 40
+    && typeof x.route === 'string' && x.route && /^[\w\-/?=&.%]*$/.test(x.route))
+    .map((x) => [id, x.label.trim(), x.route, typeof x.words === 'string' ? x.words.slice(0, 200) : '', /^[a-z0-9-]{1,40}$/.test(x.icon || '') ? x.icon : '']);
+  const deptMenus = {};
+  const menusOf = (id) => deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id);
+  let menusAsked = null;
+  const loadMenus = () => menusAsked ||= Promise.all(DEPTS.map(async (d) => {
+    try { const r = await fetch(d.url + 'hub-menu.json', { cache: 'no-cache', signal: limitSignal(5000) }); if (r.ok) { const l = cleanMenu(d.id, await r.json()); if (l.length) deptMenus[d.id] = l; } } catch (e) { /* the fallback list stays */ }
+  }));
+  const SHOW = 8;
+  function section(d, n) {
+    const items = menusOf(d.id).filter((m) => m[2]);
+    return `<section class="hub-dsec hub-t-${d.id}"><div class="hub-dsec-h">${d.logo ? `<img src="${esc(d.logo)}" alt="" width="44" height="44" loading="lazy">` : `<span class="hub-ic">${icon(d.ic)}</span>`}
+      <span class="grow"><b>${esc(d.name)}</b><span class="muted small">${esc(d.site)}</span></span>${n ? `<span class="hub-count" aria-label="แจ้งเตือนใหม่ ${n}">${n > 99 ? '99+' : n}</span>` : ''}
+      <a class="btn ghost hub-enter" href="${esc(d.url)}">เข้าแอป${icon('chevron-right', 'i16')}</a></div>
+      <div class="hub-q">${items.map((m, i) => `<a href="${esc(menuHref(m))}"${i >= SHOW ? ' hidden' : ''}><span class="hub-q-ic">${icon(m[4] || d.ic)}</span><span>${esc(m[1])}</span></a>`).join('')}</div>
+      ${items.length > SHOW ? `<button type="button" class="hub-linkbtn" data-hub-all>ดูทั้งหมด (${items.length})</button>` : ''}</section>`;
+  }
+  const sections = () => DEPTS.map((d) => section(d, num(counts[d.id]))).join('');
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-hub-all]'); if (b) { b.closest('.hub-dsec').querySelectorAll('.hub-q a[hidden]').forEach((a) => { a.hidden = false; }); b.remove(); } });
   const menuRows = (list) => list.length ? list.map((m) => { const d = dept(m[0]);
     return `<a class="hub-find-row" href="${esc(menuHref(m))}"><span class="grow"><b>${esc(m[1])}</b></span><span class="badge hub-b-${d.id}">${esc(d.name)}</span>${icon('chevron-right', 'i16')}</a>`; }).join('')
     : UI.empty('ไม่พบเมนูที่ตรงกับคำค้น', 'search');
@@ -257,10 +280,11 @@
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
       <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
-      ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>
-      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดเพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
+      ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-dsecs">${sections()}</div>
+      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดไอคอนหรือ "เข้าแอป" เพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
     UI.refreshIcons();
     if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
+    loadMenus().then(() => { const box = $('.hub-dsecs'); if (g === pageGen && box && Object.keys(deptMenus).length) { box.innerHTML = sections(); UI.refreshIcons(); } });
   }
   /* ---- student page (owner, 13 Dec 2026: "ไม่อยากให้ไปเด้งที่ Student Life … เป็นศูนย์กลางให้ดึงฟังก์ชั่นของแต่ละฝ่าย"; "ให้ผู้ใช้งานและผู้พัฒนาระบบใช้งานได้ง่าย"):
      the hub loads Student Life's OWN student-page module (window.Parent, the one behind its #/parent) and shows it here, so every student function
@@ -426,7 +450,7 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, _test: { boot, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, _test: { boot, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();

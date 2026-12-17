@@ -18,7 +18,7 @@ ctx.window.Push = undefined;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/menus.js', import.meta.url), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), ctx);
-const { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor } = ctx.Hub._test;
+const { deptOf, noticeHref, findIn, menuHref, acFiles, okHref, scFor, cleanMenu, deptMenus } = ctx.Hub._test;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -43,6 +43,24 @@ t('noticeHref: only #/ routes, always inside the department site', () => {
   assert.equal(noticeHref({ url: 'javascript:alert(1)' }), '../Student-Affairs---Thk/');
   assert.equal(noticeHref({ url: '#/x"><script>' }), '../Student-Affairs---Thk/');
   assert.equal(noticeHref({ url: 'https://evil.example/' }), '../Student-Affairs---Thk/');
+});
+t('hub-menu.json: only safe items, department list replaces the fallback in search', () => {
+  const l = cleanMenu('life', [
+    { label: 'ขออนุญาตออก', icon: 'door-open', route: 'apps/leave', words: 'ปค.22' },
+    { label: 'x', icon: 'bad icon"><script>', route: 'search' },
+    { label: 'bad route', icon: 'x', route: 'javascript:alert(1)' },
+    { label: 'no route', icon: 'x', route: '' },
+    { label: '', route: 'a' }, null, 'str', { label: 'ก'.repeat(41), route: 'a' },
+  ]);
+  assert.deepEqual(l.map((m) => m[1]), ['ขออนุญาตออก', 'x']);
+  assert.equal(l[1][4], '', 'bad icon name dropped');
+  assert.equal(menuHref(l[0]), '../Student-Affairs---Thk/#/apps/leave');
+  assert.equal(cleanMenu('life', { not: 'a list' }).length, 0);
+  assert.equal(cleanMenu('life', Array(30).fill({ label: 'a', route: 'b' })).length, 24);
+  deptMenus.life = l;
+  assert.ok(findIn('ปค.22').some((m) => m[1] === 'ขออนุญาตออก'), 'search uses the department file');
+  assert.ok(!findIn('ทะเบียนครู').length, 'fallback lines of that department are gone');
+  delete deptMenus.life;
 });
 t('menu search: every department, Thai letters, safe links', () => {
   const all = findIn('');

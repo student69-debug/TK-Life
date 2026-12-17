@@ -1,5 +1,6 @@
 /* Menu catalogue for the teacher search (owner, 13 Dec 2026: "ค้นหาเมนูย่อยๆ ของแต่ละฝ่ายได้ … พิมพ์ ก จะขึ้นเมนูที่มี ก ของแต่ละฝ่ายพร้อมชื่อฝ่าย").
-   One line per menu: [department id, label, route inside that site (after #/), extra words to find it by].
+   One line per menu: [department id, label, route inside that site (after #/), extra words to find it by, optional lucide icon].
+   Since 17 Dec 2026 a department's own <url>hub-menu.json replaces its lines here (teacher page icons + search).
    The department's own site decides who may open each page (a teacher without the right sees that site's lock).
    shortcut: written by hand from each site's menus on 13 Dec 2026; when a department adds / renames a menu, add / fix the line here. */
 window.HUB_MENUS = [
@@ -42,15 +43,15 @@ window.HUB_MENUS = [
   ['academic', 'ผู้ดูแลเว็บ THK-Academic', 'admins', 'สิทธิ์'],
   // บริหารทั่วไป · TK ONE SERVICES (was THK-Repair, renamed 16 Dec 2026)
   ['general', 'หน้าแรก TK ONE SERVICES', '', 'ภาพรวม แจ้งซ่อม THK-Repair'],
-  ['general', 'แจ้งซ่อม', 'new', 'ซ่อม ไฟฟ้า แอร์ ประปา'],
-  ['general', 'คำร้องแจ้งซ่อมของฉัน', 'mine', 'ซ่อม'],
-  ['general', 'รออนุมัติแจ้งซ่อม', 'approve', 'ซ่อม อนุมัติ'],
-  ['general', 'งานของช่าง', 'work', 'ซ่อม ช่าง'],
-  ['general', 'ทุกรายการแจ้งซ่อม', 'all', 'ซ่อม'],
-  ['general', 'ผู้ใช้และสิทธิ์ TK ONE SERVICES', 'roles', 'สิทธิ์ ผู้ดูแล'],
+  ['general', 'แจ้งซ่อม', 'new', 'ซ่อม ไฟฟ้า แอร์ ประปา', 'wrench'],
+  ['general', 'คำร้องแจ้งซ่อมของฉัน', 'mine', 'ซ่อม', 'clipboard-list'],
+  ['general', 'รออนุมัติแจ้งซ่อม', 'approve', 'ซ่อม อนุมัติ', 'clipboard-check'],
+  ['general', 'งานของช่าง', 'work', 'ซ่อม ช่าง', 'hammer'],
+  ['general', 'ทุกรายการแจ้งซ่อม', 'all', 'ซ่อม', 'list'],
+  ['general', 'ผู้ใช้และสิทธิ์ TK ONE SERVICES', 'roles', 'สิทธิ์ ผู้ดูแล', 'shield-check'],
   // บริหารงานบุคคล · TK HR (14 Dec 2026)
   ['hr', 'หน้าแรก TK HR', '', 'ฝ่ายบุคคล งานบุคคล HR'],
-  ['hr', 'ข้อมูลของฉัน', 'me', 'ประวัติ ข้อมูลส่วนตัว บุคคล HR'],
-  ['hr', 'ทะเบียนบุคลากร / รายชื่อบุคลากร', 'people', 'ครู บุคลากร รายชื่อ HR'],
-  ['hr', 'ตั้งสิทธิ์ TK HR', 'admin', 'สิทธิ์ ผู้ดูแล HR'],
+  ['hr', 'ข้อมูลของฉัน', 'me', 'ประวัติ ข้อมูลส่วนตัว บุคคล HR', 'id-card'],
+  ['hr', 'ทะเบียนบุคลากร / รายชื่อบุคลากร', 'people', 'ครู บุคลากร รายชื่อ HR', 'users'],
+  ['hr', 'ตั้งสิทธิ์ TK HR', 'admin', 'สิทธิ์ ผู้ดูแล HR', 'shield-check'],
 ];

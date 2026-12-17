@@ -7,12 +7,13 @@ import { resolve, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json' };
 const server = createServer(async (req, res) => {
   try {
     let path = new URL(req.url, 'http://localhost').pathname;
     if (path.endsWith('/')) path += 'index.html';
-    if (!/^\/(THK-Student|THK-Academic|student-affairs-web|THK-Repair|TK-ONE_SERVICE|TK-HR)\/(index\.html|tools\/(frame|shot)\.html|(?:js|css|img)\/[\w.-]+)$/.test(path)) throw Error();
+    path = path.replace(/^\/Student-Affairs---Thk\//, '/student-affairs-web/'); // the live folder name of Student Life
+    if (!/^\/(THK-Student|THK-Academic|student-affairs-web|THK-Repair|TK-ONE_SERVICE|TK-HR)\/(index\.html|hub-menu\.json|tools\/(frame|shot)\.html|(?:js|css|img)\/[\w.-]+)$/.test(path)) throw Error();
     const type = types[extname(path)];
     if (!type) throw Error();
     const data = await readFile('..' + path);

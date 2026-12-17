@@ -48,7 +48,8 @@
       wins.push(k + ':' + (t ? t.textContent.trim() : 'NO WINDOW') + (d && d.getBoundingClientRect().right > innerWidth + 1 ? ' WIDE' : ''));
       document.getElementById('dialog-root').innerHTML = '';
     }
-    { sessionStorage.removeItem('tklife-from'); const t = document.querySelector('a.hub-tile'); const stop = (e) => e.preventDefault(); document.addEventListener('click', stop); t.click(); document.removeEventListener('click', stop); wins.push('from-mark:' + sessionStorage.getItem('tklife-from')); }
+    { const q = [...document.querySelectorAll('.hub-t-life .hub-q a')].map((a) => a.textContent.trim()); wins.push('life-icons:' + q.length + (q[2] === 'ขออนุญาตออก' ? ' from-file' : ' FALLBACK')); }
+    { sessionStorage.removeItem('tklife-from'); const t = document.querySelector('a.hub-enter'); const stop = (e) => e.preventDefault(); document.addEventListener('click', stop); t.click(); document.removeEventListener('click', stop); wins.push('from-mark:' + sessionStorage.getItem('tklife-from')); }
     // leave the search open with "ก" for the screenshot (?nosearch=1: no dialog, for the tiles)
     if (new URLSearchParams(location.search).get('nosearch')) return;
     document.querySelector('[data-hub-tb="search"]').click(); const i = document.querySelector('#hub-q'); i.value = 'ก'; i.dispatchEvent(new Event('input'));
@@ -66,13 +67,13 @@
   setTimeout(() => {
     const retry = document.querySelector('[data-retry]');
     if (slfail && (!retry || retry.offsetHeight < 44 || !document.querySelector('[data-out]'))) errs.push('retry');
-    if (cntfail && (!document.querySelector('.notice.warn') || document.querySelectorAll('.hub-tile').length !== 4)) errs.push('counts');
+    if (cntfail && (!document.querySelector('.notice.warn') || document.querySelectorAll('.hub-dsec').length !== 4)) errs.push('counts');
     if (as === 'student' && !slfail && !document.querySelector('.pv-child')) errs.push('student');
     if (as === 'signin' && !document.querySelector('#si-s')) errs.push('signin');
     const w = document.documentElement.clientWidth, clipped = (e) => { for (let a = e.parentElement; a; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if ((o === 'hidden' || o === 'clip') && a.getBoundingClientRect().right <= w + 1) return true; } return false; },
       over = [...document.querySelectorAll('#hub *')].filter((e) => e.getBoundingClientRect().right > w + 1 && !clipped(e)); // decoration cut off by its box is not wider than the screen
     const side = (e) => { const r = e.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }, // the smaller side: a thin or narrow button is both hard to tap
-      small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile,#hub .acs-btn')].filter((e) => e.offsetParent && side(e) < 44);
+      small = [...document.querySelectorAll('#hub a.btn,#hub button,#hub .hub-tile,#hub .hub-q a,#hub .acs-btn')].filter((e) => e.offsetParent && side(e) < 44);
     document.getElementById('out').textContent = `${as} w=${w} scroll=${document.documentElement.scrollWidth} over=${over.length}${over.length ? "[" + over.slice(0, 4).map((e) => e.tagName.toLowerCase() + "." + String(e.className.baseVal ?? e.className).split(" ")[0]).join("|") + "]" : ""} ${(() => { const i = document.querySelector('#hub input.input'), m = document.querySelector('.auth-welcome p'); const c = document.querySelector('[name=cid]'); return i ? 'cid=' + (c && c.type) + '/' + !!(c && c.parentElement.querySelector('.eye')) + ' input=' + getComputedStyle(i).color + ' note=' + (m ? getComputedStyle(m).color : '-') + ' ' : ''; })()}wins=${wins.join(',') || 0} errs=${errs.length ? errs.join(' | ') : 0} small=${small.map((e) => e.className + ':' + side(e)).join(',') || 0}`;
   }, 2500);
 </script>
