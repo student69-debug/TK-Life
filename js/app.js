@@ -59,7 +59,7 @@
   ];
   // sign-in page = Student Life's split screen (css .auth / .auth-hero / .auth-side, already in styles.css); its 3 hero pictures copied below
   const HERO_ICONS = [['heart-handshake', 'กิจการนักเรียน'], ['book-open', 'วิชาการ'], ['wrench', 'บริหารทั่วไป'], ['users', 'บริหารงานบุคคล'], ['bell', 'แจ้งเตือนทุกฝ่าย']];
-  let heroTimer = null;
+  let heroTimer = null, statsReq = null;
 
   function signInScreen(msg, stu) {
     stu = stu ?? ls.get('hub-si') !== 'staff';   // students are the majority: their tab first
@@ -111,11 +111,17 @@
     dots.forEach((d) => d.addEventListener('click', () => show(+d.dataset.slide)));
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) heroTimer = setInterval(() => { if (!document.hidden) show(cur + 1); }, 6000);
     // counts only (login_stats is the anon function Student Life's sign-in page uses; no personal data)
+    // public counts, kept 20 min in this tab (was asked again on every tab switch of this screen)
     const box = hub.querySelector('#auth-stats');
-    sb.rpc('login_stats').then(({ data, error }) => {
+    const showStats = (data) => box.querySelectorAll('[data-k]').forEach((b) => { b.textContent = Number(data[b.dataset.k] || 0).toLocaleString('th-TH'); });
+    let kept = null; try { kept = JSON.parse(sessionStorage.getItem('tklife-stats')); } catch (x) { /* */ }
+    if (kept && kept.d && Date.now() - kept.t < 20 * 60e3) showStats(kept.d);
+    else (statsReq ||= sb.rpc('login_stats')).then(({ data, error }) => {
+      statsReq = null;
       if (error || !data) { box.hidden = true; return; }
-      box.querySelectorAll('[data-k]').forEach((b) => { b.textContent = Number(data[b.dataset.k] || 0).toLocaleString('th-TH'); });
-    }, () => { box.hidden = true; });
+      try { sessionStorage.setItem('tklife-stats', JSON.stringify({ t: Date.now(), d: data })); } catch (x) { /* */ }
+      showStats(data);
+    }, () => { statsReq = null; box.hidden = true; });
     const g = $('#hub');
     g.querySelectorAll('[data-si]').forEach((b) => b.addEventListener('click', () => { if (signing) return UI.toast(BUSY, 'error'); ls.set('hub-si', b.dataset.si); signInScreen('', b.dataset.si === 'stu'); }));
     g.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
@@ -194,7 +200,7 @@
     <button type="button" class="tb-bell" data-hub-tb="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n">${total() ? (total() > 99 ? '99+' : total()) : ''}</b></button>
     <button type="button" data-hub-tb="me" aria-label="บัญชีของฉัน">${icon('circle-user-round')}<span>ฉัน</span></button></nav>`;
   function tbOpen(k) {
-    if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return boot(); }
+    if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return refresh(30e3); }
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
     if (k === 'search') return findMenu();
     if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>` });
@@ -269,10 +275,15 @@
     draw(); setTimeout(() => inp.focus(), 50);
   }
 
-  async function staffPage(p) {
+  // counts: one request at a time (shared), next one after 3–4 min (jitter so 1,000 open pages don't ask together), backoff on errors
+  let countsReq = null, countsAt = 0, countsNext = 0, countsFails = 0;
+  const fetchCounts = () => countsReq ||= within(rpc('hub_my_counts'), 10000).then((c) => {
+    countsAt = Date.now(); countsFails = 0; countsNext = countsAt + 180e3 + Math.random() * 60e3; return c;
+  }, () => { countsNext = Date.now() + Math.min(60e3 * 2 ** countsFails++, 30 * 60e3); return null; }).finally(() => { countsReq = null; });
+  async function staffPage(p, pre) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
     const g = ++pageGen;
-    const fresh = await within(rpc('hub_my_counts'), 10000).catch(() => null);
+    const fresh = pre !== undefined ? pre : await fetchCounts();
     if (g !== pageGen) return;
     if (me?.id !== p.id) counts = {};
     if (fresh) counts = fresh;
@@ -440,19 +451,25 @@
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && DEPT_URL.test(a.getAttribute('href'))) markFrom(); }, true);
   // the student page (Student Life's module) has its own sign-out button #pv-out with the same problem: take it over before it fires
   document.addEventListener('click', (e) => { if (e.target.closest('#pv-out')) { e.preventDefault(); e.stopImmediatePropagation(); signOut(); } }, true);
-  // counts: again on return to the tab and every 2 minutes while shown; not while a dialog (menu, bell, search…) is open
-  let last = Date.now();
+  // counts only (was the whole boot(): session + profiles + counts + redraw every 2 min): when due, on return to the tab and while shown;
+  // not while a dialog (menu, bell, search…) is open; the page is redrawn only if a number changed; a failed try keeps the old numbers
+  async function refresh(minAge) {
+    const p = current;
+    if (!p || p.role === 'parent' || document.hidden || $('#dialog-root').children.length) return;
+    if (minAge != null ? Date.now() - countsAt < minAge : Date.now() < countsNext) return;
+    const c = await fetchCounts();
+    if (c && current === p && JSON.stringify(c) !== JSON.stringify(counts)) staffPage(p, c);
+  }
   // staff page only: the student page has Student Life's own refresh timer
-  const again = () => { if (current && current.role !== 'parent' && !document.hidden && !$('#dialog-root').children.length && Date.now() - last > 60e3) { last = Date.now(); boot(); } };
-  document.addEventListener('visibilitychange', again);
-  setInterval(again, 120e3);
+  document.addEventListener('visibilitychange', () => refresh());
+  setInterval(() => refresh(), 60e3);
   const pushOff = () => (window.Push && Push.off ? within(Push.off(), 3000).catch(() => {}) : Promise.resolve());
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') pushOff().finally(() => location.reload()); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, _test: { boot, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, _test: { boot, refresh, fetchCounts, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();

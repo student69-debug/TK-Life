@@ -227,6 +227,28 @@ await check('an older boot never paints over a newer one', async () => {
   await second;
   assert.equal(draws, 1);
 });
+await check('refresh asks only for counts, once, and only when due and shown', async () => {
+  let profiles = 0, counts = 0, release;
+  const env = { ...ctx, document: { ...ctx.document, hidden: false, querySelector: (q) => (q === '#dialog-root' ? { children: [] } : {}) },
+    UI: { ...ctx.UI, refreshIcons() {} },
+    supabase: { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }), onAuthStateChange() {} },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { profiles++; return { data: { id: 'a', role: 'teacher' }, error: null }; } }) }) }),
+      rpc: async () => { counts++; await new Promise(r => { release = r; }); return { data: { life: counts }, error: null }; } }) } };
+  env.setTimeout = setTimeout; env.clearTimeout = clearTimeout; env.setInterval = () => 0;
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  const { refresh } = env.Hub._test;
+  await new Promise(r => setTimeout(r, 0));
+  release(); await new Promise(r => setTimeout(r, 0));   // the start-up page
+  assert.equal(profiles, 1); assert.equal(counts, 1);
+  await refresh();                                       // counts just loaded: not due
+  assert.equal(counts, 1);
+  const a = refresh(0), b = refresh(0);                  // two triggers together share one request
+  await new Promise(r => setTimeout(r, 0)); release(); await Promise.all([a, b]);
+  assert.equal(counts, 2); assert.equal(profiles, 1);    // never the profile again
+  env.document.hidden = true; await refresh(0);
+  assert.equal(counts, 2);                               // nothing while the tab is hidden
+});
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {
