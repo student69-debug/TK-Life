@@ -206,6 +206,26 @@ await check('counts survive refresh failure only for the same account, no false 
   assert.deepEqual(JSON.parse(kept['tklife-go']).slice(0, 2), ['#/sv/1', 'sv-issue']);
   assert.ok(Date.now() - JSON.parse(kept['tklife-go'])[2] < 5000);
 });
+await check('department icons: only apps this teacher may use (school switch, own app_access, roles); admins skip own switches', async () => {
+  const hub = {};
+  const env = { ...ctx, document: { ...ctx.document, querySelector: () => hub }, UI: { ...ctx.UI, refreshIcons() {} },
+    supabase: { createClient: () => ({ auth: { getSession: () => never, onAuthStateChange() {} },
+      from: (t) => ({ select: () => ({ limit: () => ({ maybeSingle: async () => ({ data: t === 'app_settings' ? { apps: { cctv: false } } : null, error: null }) }) }) }),
+      rpc: async () => ({ data: {}, error: null }) }) } };
+  env.setTimeout = setTimeout; env.clearTimeout = clearTimeout; env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').replace('_test: {', '_test: { staffPage,'), env);
+  const { staffPage, findIn, cleanMenu, deptMenus } = env.Hub._test;
+  deptMenus.life = cleanMenu('life', [{ label: 'ค้นหา', route: 'search' }, { label: 'ของหาย', route: 'apps/lost', app: 'lost' },
+    { label: 'วงจรปิด', route: 'apps/cctv', app: 'cctv' }, { label: 'ทะเบียน', route: 'registry', roles: ['admin', 'grade_head'] }, { label: 'แปลก', route: 'x', app: 'Bad!', roles: 'admin' }]);
+  const labels = () => findIn('').filter((m) => m[0] === 'life').map((m) => m[1]).join();
+  assert.equal(labels(), 'ค้นหา,ของหาย,วงจรปิด,ทะเบียน,แปลก', 'before sign-in nothing is hidden');
+  await staffPage({ id: 't', role: 'teacher', app_access: { lost: false } });
+  assert.equal(labels(), 'ค้นหา,แปลก', 'own app off, school app off and role-limited items hidden; bad app / roles values ignored');
+  await staffPage({ id: 'h', role: 'grade_head', app_access: {} });
+  assert.equal(labels(), 'ค้นหา,ของหาย,ทะเบียน,แปลก');
+  await staffPage({ id: 'a', role: 'admin', app_access: { lost: false } });
+  assert.equal(labels(), 'ค้นหา,ของหาย,ทะเบียน,แปลก', 'admins ignore own switches, not the school switch');
+});
 await check('an older boot never paints over a newer one', async () => {
   const answers = [];
   let draws = 0;
@@ -293,7 +313,7 @@ await check('menu lists: a fresh copy kept on this device is used without asking
   let fetches = 0;
   const kept = JSON.stringify({ t: Date.now(), d: { life: [{ label: 'ขออนุญาตออก', route: 'apps/leave', icon: 'door-open' }] } });
   const env = { ...ctx, fetch: async () => { fetches++; return { ok: false }; },
-    localStorage: { getItem: k => (k === 'tklife-menus' ? kept : null), setItem() {} } };
+    localStorage: { getItem: k => (k === 'tklife-menus2' ? kept : null), setItem() {} } };
   env.window = env;
   vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
   await env.Hub._test.loadMenus();

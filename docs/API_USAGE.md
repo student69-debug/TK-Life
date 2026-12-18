@@ -14,6 +14,7 @@
 | `auth.getSession` | ในเครื่อง | ตอน boot | – | app.js `boot` |
 | `profiles` (`id,name,email,role,app_access`, 1 แถว) | DB | 1 ครั้งต่อการโหลดหน้า | ไม่เรียกซ้ำระหว่างเปิดหน้า | app.js `boot` |
 | `rpc hub_my_counts` | DB | หน้าครู: ตอนเปิด, ทุก 3–4 นาที (สุ่ม), กลับมาที่แท็บเมื่อถึงเวลา, ปุ่มหน้าแรก (เมื่อเก่ากว่า 30 วิ) | ใช้ promise ร่วมกัน, ไม่เรียกตอนแท็บซ่อน / dialog เปิด, error → backoff 1, 2, 4 … ≤ 30 นาที | app.js `fetchCounts` / `refresh` |
+| `app_settings` select `apps` (1 แถว) | DB | หน้าครู: ครั้งเดียวต่อการโหลดหน้า พร้อมกับ hub_my_counts (ลองใหม่เฉพาะเมื่อครั้งก่อนล้มเหลว) | promise ร่วมกัน, หมดเวลา 8 วิ, ล้มเหลว = แสดงไอคอนทั้งหมด (สิทธิ์ยังตรวจที่เว็บของฝ่าย) | app.js `loadSchoolApps` — ซ่อนไอคอนแอปที่ปิดทั้งโรงเรียน (18 ธ.ค. 2569) |
 | `<ฝ่าย>/hub-menu.json` × 4 | Pages | หน้าครู | localStorage 6 ชม. (เก็บเฉพาะเมื่อได้ครบ 4 ไฟล์) | app.js `loadMenus` |
 | `rpc push_public_key` | DB | กดเปิดแจ้งเตือน | – | push.js `enable` |
 | `rpc push_subscribe` (เขียน) | DB | เครื่องที่เปิดแจ้งเตือนไว้ | 1 ครั้งต่อบัญชี + เครื่อง ต่อ 12 ชม. (localStorage `tklife-push-ok`) | push.js `state` |

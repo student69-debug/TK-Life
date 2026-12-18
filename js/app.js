@@ -213,6 +213,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['18 ธ.ค. 2569', 'หน้ารวมทุกฝ่าย (ครู): ไอคอนของฝ่ายกิจการนักเรียนแสดงเฉพาะแอปที่ผู้ดูแลเปิดให้คุณใช้ · แอปอื่นกด "เข้าแอป" เพื่อดูทั้งหมด'],
     ['18 ธ.ค. 2569', 'ถ้าฐานข้อมูลมีผู้ใช้มากหรือเชื่อมต่อขัดข้องชั่วคราว จะขึ้นข้อความภาษาไทยและลองใหม่ให้เอง ไม่เด้งกลับหน้าเข้าสู่ระบบ'],
     ['18 ธ.ค. 2569', 'หน้าครูอัปเดตเฉพาะตัวเลขแจ้งเตือน ไม่โหลดทั้งหน้าใหม่ · เปิดหน้าซ้ำเร็วขึ้นและใช้อินเทอร์เน็ตน้อยลง'],
     ['17 ธ.ค. 2569', 'ใช้ชื่อชั่วคราว "ศูนย์รวมทุกฝ่าย" ระหว่างรอผู้บริหารพิจารณาชื่อ'],
@@ -242,12 +243,23 @@
      each department lists its icons in <its url>hub-menu.json [{label, icon, route, words}]; TK Life's own list (js/menus.js) until it does */
   const cleanMenu = (id, list) => (Array.isArray(list) ? list : []).slice(0, 24).filter((x) => x && typeof x.label === 'string' && x.label.trim() && x.label.length <= 40
     && typeof x.route === 'string' && x.route && /^[\w\-/?=&.%]*$/.test(x.route))
-    .map((x) => [id, x.label.trim(), x.route, typeof x.words === 'string' ? x.words.slice(0, 200) : '', /^[a-z0-9-]{1,40}$/.test(x.icon || '') ? x.icon : '']);
+    .map((x) => [id, x.label.trim(), x.route, typeof x.words === 'string' ? x.words.slice(0, 200) : '', /^[a-z0-9-]{1,40}$/.test(x.icon || '') ? x.icon : '',
+      /^[a-z]{1,20}$/.test(x.app || '') ? x.app : '', Array.isArray(x.roles) ? x.roles.filter((r) => /^[a-z_]{1,20}$/.test(r)).slice(0, 10) : null]);
   const deptMenus = {};
-  const menusOf = (id) => deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id);
+  // only the menus this teacher may use (owner, 18 Dec 2026: "ต้องเป็นแอปที่ผู้ดูแลให้ใช้งาน ถ้านอกเหนือก็แค่กดเข้าแอป"): an item with `app`
+  // hides when that app is off for the school (app_settings.apps) or for this person (profiles.app_access, admins exempt); `roles` = only those
+  // roles. Looks only: each site still checks rights itself. Unknown (not loaded yet / failed) = shown.
+  let schoolApps = {}, appsAsked = null;
+  const usable = (m) => { const p = me; if (!p) return true;
+    if (Array.isArray(m[6]) && m[6].length && !m[6].includes(p.role)) return false;
+    const a = m[5]; if (!a) return true;
+    return schoolApps[a] !== false && (p.role === 'admin' || !(p.app_access && p.app_access[a] === false)); };
+  const loadSchoolApps = () => appsAsked ||= (async () => within(sb.from('app_settings').select('apps').limit(1).maybeSingle(), 8000))()
+    .then(({ data }) => { schoolApps = (data && data.apps && typeof data.apps === 'object') ? data.apps : {}; }, () => { appsAsked = null; });
+  const menusOf = (id) => (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable);
   let menusAsked = null;
   // public menu lists (no personal data): kept 6 h on this device, then asked again; always cleaned by cleanMenu
-  const MENU_KEY = 'tklife-menus', MENU_TTL = 6 * 36e5;
+  const MENU_KEY = 'tklife-menus2', MENU_TTL = 6 * 36e5;
   const loadMenus = () => menusAsked ||= (async () => {
     let kept = null; try { kept = JSON.parse(ls.get(MENU_KEY)); } catch (x) { /* */ }
     if (kept && kept.d && Date.now() - kept.t < MENU_TTL) { for (const d of DEPTS) { const l = cleanMenu(d.id, kept.d[d.id]); if (l.length) deptMenus[d.id] = l; } return; }
@@ -293,7 +305,7 @@
   async function staffPage(p, pre) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
     const g = ++pageGen;
-    const fresh = pre !== undefined ? pre : await fetchCounts();
+    const [fresh] = await Promise.all([pre !== undefined ? pre : fetchCounts(), loadSchoolApps()]);   // app switches with the counts: no flash of hidden icons
     if (g !== pageGen) return;
     if (me?.id !== p.id) counts = {};
     if (fresh) counts = fresh;
@@ -307,7 +319,7 @@
       <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดไอคอนหรือ "เข้าแอป" เพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
     UI.refreshIcons();
     if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
-    loadMenus().then(() => { const box = $('.hub-dsecs'); if (g === pageGen && box && Object.keys(deptMenus).length) { box.innerHTML = sections(); UI.refreshIcons(); } });
+    Promise.all([loadMenus(), loadSchoolApps()]).then(() => { const box = $('.hub-dsecs'); if (g === pageGen && box) { box.innerHTML = sections(); UI.refreshIcons(); } });
   }
   /* ---- student page (owner, 13 Dec 2026: "ไม่อยากให้ไปเด้งที่ Student Life … เป็นศูนย์กลางให้ดึงฟังก์ชั่นของแต่ละฝ่าย"; "ให้ผู้ใช้งานและผู้พัฒนาระบบใช้งานได้ง่าย"):
      the hub loads Student Life's OWN student-page module (window.Parent, the one behind its #/parent) and shows it here, so every student function
