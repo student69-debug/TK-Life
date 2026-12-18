@@ -213,6 +213,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['18 ธ.ค. 2569', 'ถ้าฐานข้อมูลมีผู้ใช้มากหรือเชื่อมต่อขัดข้องชั่วคราว จะขึ้นข้อความภาษาไทยและลองใหม่ให้เอง ไม่เด้งกลับหน้าเข้าสู่ระบบ'],
     ['18 ธ.ค. 2569', 'หน้าครูอัปเดตเฉพาะตัวเลขแจ้งเตือน ไม่โหลดทั้งหน้าใหม่ · เปิดหน้าซ้ำเร็วขึ้นและใช้อินเทอร์เน็ตน้อยลง'],
     ['17 ธ.ค. 2569', 'ใช้ชื่อชั่วคราว "ศูนย์รวมทุกฝ่าย" ระหว่างรอผู้บริหารพิจารณาชื่อ'],
     ['17 ธ.ค. 2569', 'โลโก้ใหม่ (ไอคอนแอป แท็บเบราว์เซอร์ หน้าเข้าสู่ระบบ และหัวหน้า) · ยังไม่ใส่ข้อความใต้โลโก้'],
@@ -437,7 +438,7 @@
       if (!p) return signInScreen();
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
       if (p.role === 'security') return signInScreen('บัญชีจอทีวีป้อมยามใช้หน้านี้ไม่ได้', false);
-      current = p;
+      current = p; busyTries = 0;
       if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
       $('#hub').className = 'hub';
       await (p.role === 'parent' ? studentPage() : staffPage(p));
@@ -445,7 +446,21 @@
       // a tapped notification opened TK Life signed out: follow it once the person is in
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
       if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
-    } catch (e) { if (g === bootGen) signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
+    } catch (e) { if (g === bootGen) busyScreen(g); }
+  }
+  // signed in but the database did not answer (busy / 53300 / timeout / offline): keep the session (never send people back to the
+  // sign-in form — a second sign-in only adds load), say it in plain Thai, retry by itself 3 times with growing random waits
+  let busyTries = 0;
+  function busyScreen(g) {
+    const wait = busyTries < 3 ? Math.round((15 + Math.random() * 15) * 2 ** busyTries++) : 0;   // 15–30 s, 30–60 s, 60–120 s, then by hand
+    const hub = $('#hub');
+    hub.className = 'hub';
+    hub.innerHTML = '<div class="card hub-card" role="alert"><p><b>ระบบมีผู้ใช้งานมาก หรือการเชื่อมต่อขัดข้องชั่วคราว</b></p><p class="muted">' +
+      (wait ? `ระบบจะลองใหม่ให้เองใน ${wait} วินาที` : 'กดลองใหม่อีกครั้งในอีกสักครู่') + ' · ยังอยู่ในระบบ ไม่ต้องเข้าสู่ระบบใหม่</p>' +
+      '<button type="button" class="btn primary" style="min-height:44px" data-busy-retry>ลองใหม่</button></div>';
+    const again = () => { if (g === bootGen) boot(); };
+    hub.querySelector('[data-busy-retry]').onclick = again;
+    if (wait) setTimeout(() => { if (!document.hidden) again(); else document.addEventListener('visibilitychange', again, { once: true }); }, wait * 1000);
   }
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
   // 13 Dec 2026: the page reloaded still signed in), so the local session is always cleared too

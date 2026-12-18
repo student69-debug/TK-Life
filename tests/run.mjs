@@ -227,6 +227,26 @@ await check('an older boot never paints over a newer one', async () => {
   await second;
   assert.equal(draws, 1);
 });
+await check('database busy while signed in: plain Thai busy card, session kept, retries by itself with a growing wait', async () => {
+  const hub = { querySelector: () => btn }, btn = {}, waits = [];
+  let profiles = 0;
+  const env = { ...ctx, document: { ...ctx.document, hidden: false, querySelector: (q) => (q === '#hub' ? hub : {}) }, UI: { ...ctx.UI, refreshIcons() {} },
+    supabase: { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }), onAuthStateChange() {} },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { profiles++; return { data: null, error: { message: 'remaining connection slots are reserved (53300)' } }; } }) }) }) }) } };
+  env.setTimeout = (fn, ms) => { waits.push(ms); return 0; }; env.clearTimeout = () => {};
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(profiles, 1);
+  assert.match(hub.innerHTML, /ระบบมีผู้ใช้งานมาก/);
+  assert.match(hub.innerHTML, /ไม่ต้องเข้าสู่ระบบใหม่/);
+  assert.doesNotMatch(hub.innerHTML, /53300|connection|si-s|password/, 'no technical text, no sign-in form');
+  const first = waits.at(-1);
+  assert.ok(first >= 15000 && first <= 30000, 'first automatic retry after 15–30 s');
+  btn.onclick(); await new Promise(r => setTimeout(r, 0));
+  assert.equal(profiles, 2, 'ลองใหม่ = one new try');
+  assert.ok(waits.at(-1) >= 30000 && waits.at(-1) <= 60000, 'the next wait doubles');
+});
 await check('refresh asks only for counts, once, and only when due and shown', async () => {
   let profiles = 0, counts = 0, release;
   const env = { ...ctx, document: { ...ctx.document, hidden: false, querySelector: (q) => (q === '#dialog-root' ? { children: [] } : {}) },
