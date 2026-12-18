@@ -213,6 +213,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['18 ธ.ค. 2569', 'หน้าครูอัปเดตเฉพาะตัวเลขแจ้งเตือน ไม่โหลดทั้งหน้าใหม่ · เปิดหน้าซ้ำเร็วขึ้นและใช้อินเทอร์เน็ตน้อยลง'],
     ['17 ธ.ค. 2569', 'ใช้ชื่อชั่วคราว "ศูนย์รวมทุกฝ่าย" ระหว่างรอผู้บริหารพิจารณาชื่อ'],
     ['17 ธ.ค. 2569', 'โลโก้ใหม่ (ไอคอนแอป แท็บเบราว์เซอร์ หน้าเข้าสู่ระบบ และหัวหน้า) · ยังไม่ใส่ข้อความใต้โลโก้'],
     ['17 ธ.ค. 2569', 'หน้าครูแบ่งเป็นหมวดตามฝ่าย (กิจการนักเรียน วิชาการ บริหารทั่วไป บริหารงานบุคคล) แต่ละหมวดมีไอคอนเมนูให้กดเข้าหน้านั้นได้ทันที ฝ่ายเป็นคนเลือกไอคอนเอง · ปุ่ม "เข้าแอป" ไปหน้าแรกของฝ่าย'],
@@ -244,9 +245,17 @@
   const deptMenus = {};
   const menusOf = (id) => deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id);
   let menusAsked = null;
-  const loadMenus = () => menusAsked ||= Promise.all(DEPTS.map(async (d) => {
-    try { const r = await fetch(d.url + 'hub-menu.json', { cache: 'no-cache', signal: limitSignal(5000) }); if (r.ok) { const l = cleanMenu(d.id, await r.json()); if (l.length) deptMenus[d.id] = l; } } catch (e) { /* the fallback list stays */ }
-  }));
+  // public menu lists (no personal data): kept 6 h on this device, then asked again; always cleaned by cleanMenu
+  const MENU_KEY = 'tklife-menus', MENU_TTL = 6 * 36e5;
+  const loadMenus = () => menusAsked ||= (async () => {
+    let kept = null; try { kept = JSON.parse(ls.get(MENU_KEY)); } catch (x) { /* */ }
+    if (kept && kept.d && Date.now() - kept.t < MENU_TTL) { for (const d of DEPTS) { const l = cleanMenu(d.id, kept.d[d.id]); if (l.length) deptMenus[d.id] = l; } return; }
+    const raw = {};
+    await Promise.all(DEPTS.map(async (d) => {
+      try { const r = await fetch(d.url + 'hub-menu.json', { cache: 'no-cache', signal: limitSignal(5000) }); if (r.ok) { raw[d.id] = await r.json(); const l = cleanMenu(d.id, raw[d.id]); if (l.length) deptMenus[d.id] = l; } } catch (e) { /* the fallback list stays */ }
+    }));
+    if (Object.keys(raw).length === DEPTS.length) ls.set(MENU_KEY, JSON.stringify({ t: Date.now(), d: raw }));   // only a complete answer is kept
+  })();
   const SHOW = 8;
   function section(d, n) {
     const items = menusOf(d.id).filter((m) => m[2]);
@@ -469,7 +478,7 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, _test: { boot, refresh, fetchCounts, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, uid: () => current?.id || '', _test: { boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();

@@ -249,6 +249,37 @@ await check('refresh asks only for counts, once, and only when due and shown', a
   env.document.hidden = true; await refresh(0);
   assert.equal(counts, 2);                               // nothing while the tab is hidden
 });
+await check('push device saved once per account + device for 12 h, again for another account, forgotten at sign-out', async () => {
+  const store = {}, calls = [];
+  const sub = { endpoint: 'ep1', toJSON: () => ({ endpoint: 'ep1', keys: {} }), unsubscribe: async () => {} };
+  const reg = { pushManager: { getSubscription: async () => sub } };
+  let user = 'a';
+  const page = () => {
+    const env = { UI: ctx.UI, atob, PushManager: {}, location: { protocol: 'https:' }, Notification: { permission: 'granted' },
+      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      navigator: { serviceWorker: { register: async () => reg, getRegistration: async () => reg, addEventListener() {} } },
+      Hub: { uid: () => user, rpc: async (fn) => { calls.push(fn); } } };
+    env.window = env;
+    vm.runInNewContext(fs.readFileSync(new URL('../js/push.js', import.meta.url), 'utf8'), env);
+    return env.Push;
+  };
+  assert.equal(await page().state(), 'on'); assert.deepEqual(calls, ['push_subscribe']);   // first load saves the device
+  assert.equal(await page().state(), 'on'); assert.equal(calls.length, 1);                // reload: no database write
+  user = 'b'; assert.equal(await page().state(), 'on'); assert.equal(calls.length, 2);    // another account on this device: saved again
+  await page().off(); assert.equal(store['tklife-push-ok'], undefined);                    // sign-out forgets it
+  assert.equal(await page().state(), 'on'); assert.equal(calls.filter(c => c === 'push_subscribe').length, 3);
+});
+await check('menu lists: a fresh copy kept on this device is used without asking the sites', async () => {
+  let fetches = 0;
+  const kept = JSON.stringify({ t: Date.now(), d: { life: [{ label: 'ขออนุญาตออก', route: 'apps/leave', icon: 'door-open' }] } });
+  const env = { ...ctx, fetch: async () => { fetches++; return { ok: false }; },
+    localStorage: { getItem: k => (k === 'tklife-menus' ? kept : null), setItem() {} } };
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  await env.Hub._test.loadMenus();
+  assert.equal(fetches, 0);
+  assert.equal(env.Hub._test.deptMenus.life[0][1], 'ขออนุญาตออก');
+});
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {

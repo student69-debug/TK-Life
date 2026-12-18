@@ -28,9 +28,17 @@
     return r ? r.pushManager.getSubscription() : null;
   }
   let checked, confirmation;
+  // a device saved for this account is not saved again on every page load (push_subscribe is a database write): 12 h per
+  // account + device, kept on this device only, removed by off() at sign-out. Rights stay in the database (push_subscribe / RLS).
+  const OK_KEY = 'tklife-push-ok', OK_TTL = 12 * 36e5;
+  const uid = () => (window.Hub && Hub.uid && Hub.uid()) || '';
+  const okGet = (ep) => { try { const o = JSON.parse(localStorage.getItem(OK_KEY)); return !!(o && uid() && o.u === uid() && o.e === ep && Date.now() - o.t < OK_TTL); } catch (e) { return false; } };
+  const okSet = (ep) => { try { if (uid()) localStorage.setItem(OK_KEY, JSON.stringify({ u: uid(), e: ep, t: Date.now() })); } catch (e) { /* storage blocked */ } };
+  const okDrop = () => { try { localStorage.removeItem(OK_KEY); } catch (e) { /* */ } };
   async function confirmDevice(s) {
     const j = s.toJSON();
     await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent, p_app: 'hub' });
+    okSet(j.endpoint);
   }
   async function state() {
     if (framed()) return 'framed';
@@ -41,7 +49,7 @@
     if (!s) return 'off';
     if (checked !== s.endpoint) {
       checked = s.endpoint;
-      confirmation = confirmDevice(s).then(() => 'on', () => 'off');
+      confirmation = okGet(s.endpoint) ? Promise.resolve('on') : confirmDevice(s).then(() => 'on', () => 'off');
     }
     return confirmation;
   }
@@ -105,6 +113,7 @@
   }
   // sign-out on a shared phone: the next person must not get this account's notifications (row removed while still signed in)
   async function off() {
+    okDrop();
     const s = able() && await sub().catch(() => null);
     if (!s) return;
     // both at once: a slow database must not stop the browser side (the browser unsubscribe alone already stops delivery)
