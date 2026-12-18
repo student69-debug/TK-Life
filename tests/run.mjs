@@ -280,6 +280,22 @@ await check('menu lists: a fresh copy kept on this device is used without asking
   assert.equal(fetches, 0);
   assert.equal(env.Hub._test.deptMenus.life[0][1], 'ขออนุญาตออก');
 });
+await check('student page redraws reuse the TK-Academic section for 10 min instead of running it again', async () => {
+  let renders = 0, now = Date.now();
+  const env = { ...ctx, Date: { now: () => now }, document: { ...ctx.document, createElement: () => ({}) },
+    AcadStudent: { render: async () => { renders++; } } };
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  const { mountAcad } = env.Hub._test;
+  const placed = [];
+  const root = () => ({ querySelector: (q) => (q === '.pv-child > .pv-hero' ? { after: (el) => placed.push(el) } : null), querySelectorAll: () => [] });
+  mountAcad(root()); await new Promise(r => setTimeout(r, 0));
+  mountAcad(root()); await new Promise(r => setTimeout(r, 0));   // Student Life redrew 2 min later
+  assert.equal(renders, 1); assert.equal(placed[0], placed[1]);    // the same section put back, no new reads
+  now += 11 * 60e3;
+  mountAcad(root()); await new Promise(r => setTimeout(r, 0));
+  assert.equal(renders, 2); assert.notEqual(placed[2], placed[0]); // after 10 min: drawn fresh
+});
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {

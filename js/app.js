@@ -369,12 +369,17 @@
     });
   };
   let acSc = null;   // shortcuts of this page's life (links change rarely; a sign-out reloads the page)
+  // Student Life redraws its page every 100–160 s; the drawn TK-Academic section is put back for 10 min (news TTL) instead of
+  // running the module again (3 database reads each time). A sign-out reloads the page, so it never crosses accounts.
+  let acKeep = null;
   function mountAcad(root) {
     if (!window.AcadStudent?.render) return;
-    const el = document.createElement('div'); el.id = 'hub-acad';
     const h = root.querySelector('.pv-child > .pv-hero'), main = root.querySelector('.pv-main');
-    if (h) h.after(el); else if (main) main.prepend(el); else return;
-    Promise.resolve().then(() => AcadStudent.render(el, { sb, shortcuts: false })).catch(() => {});
+    if (!h && !main) return;
+    const fresh = acKeep && Date.now() - acKeep.t < 10 * 60e3;
+    const el = fresh ? acKeep.el : document.createElement('div'); el.id = 'hub-acad';
+    if (h) h.after(el); else main.prepend(el);
+    if (!fresh) { const k = acKeep = { el, t: Date.now() }; Promise.resolve().then(() => AcadStudent.render(el, { sb, shortcuts: false })).catch(() => { if (acKeep === k) acKeep = null; }); }
     if (!AcadStudent.shortcuts) return;
     (acSc || (acSc = Promise.resolve().then(() => AcadStudent.shortcuts(sb)).catch(() => { acSc = null; return []; }))).then((list) => {
       root.querySelectorAll('.pv-child').forEach((sec) => {
@@ -478,7 +483,7 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, uid: () => current?.id || '', _test: { boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();
