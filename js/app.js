@@ -213,6 +213,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['19 ธ.ค. 2569', 'บัญชีนักศึกษาฝึกประสบการณ์ไม่เห็นหน้ารวมทุกฝ่ายแล้ว ขึ้นข้อความว่าใช้ได้เฉพาะ TK HR พร้อมปุ่มไปที่ TK HR'],
     ['18 ธ.ค. 2569', 'หน้ารวมทุกฝ่าย (ครู): ไอคอนของฝ่ายกิจการนักเรียนแสดงเฉพาะแอปที่ผู้ดูแลเปิดให้คุณใช้ · แอปอื่นกด "เข้าแอป" เพื่อดูทั้งหมด'],
     ['18 ธ.ค. 2569', 'ถ้าฐานข้อมูลมีผู้ใช้มากหรือเชื่อมต่อขัดข้องชั่วคราว จะขึ้นข้อความภาษาไทยและลองใหม่ให้เอง ไม่เด้งกลับหน้าเข้าสู่ระบบ'],
     ['18 ธ.ค. 2569', 'หน้าครูอัปเดตเฉพาะตัวเลขแจ้งเตือน ไม่โหลดทั้งหน้าใหม่ · เปิดหน้าซ้ำเร็วขึ้นและใช้อินเทอร์เน็ตน้อยลง'],
@@ -450,6 +451,7 @@
       if (!p) return signInScreen();
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
       if (p.role === 'security') return signInScreen('บัญชีจอทีวีป้อมยามใช้หน้านี้ไม่ได้', false);
+      if (p.role === 'intern') return internScreen();
       current = p; busyTries = 0;
       if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
       $('#hub').className = 'hub';
@@ -459,6 +461,20 @@
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
       if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
     } catch (e) { if (g === bootGen) busyScreen(g); }
+  }
+  // student teachers (Student Life role intern, TK HR's ฝึกประสบการณ์วิชาชีพ; owner, 19 Dec 2026: "น้องใช้ไม่ได้ ใช้ได้แค่ TK-HR"):
+  // no department tiles — one card that sends them to TK HR (the other sites refuse these accounts anyway)
+  function internScreen() {
+    current = null; pageGen++;
+    if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    const hub = $('#hub');
+    hub.className = 'hub';
+    hub.innerHTML = `<div class="card hub-card hub-intern" role="status">
+      <p><b>บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR</b></p>
+      <p class="muted">ลงเวลา ปฏิทิน ใบลา ตารางสอน และเอกสารของนักศึกษาฝึกประสบการณ์อยู่ที่ TK HR · เว็บของฝ่ายอื่นยังใช้บัญชีนี้ไม่ได้</p>
+      <p><a class="btn primary" style="min-height:44px" href="../TK-HR/">${icon('arrow-right', 'i16')} ไปที่ TK HR</a></p>
+      <p><button type="button" class="btn ghost" style="min-height:44px" data-out>${icon('log-out', 'i16')} ออกจากระบบ</button></p></div>`;
+    if (UI.refreshIcons) UI.refreshIcons();
   }
   // signed in but the database did not answer (busy / 53300 / timeout / offline): keep the session (never send people back to the
   // sign-in form — a second sign-in only adds load), say it in plain Thai, retry by itself 3 times with growing random waits
