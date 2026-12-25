@@ -27,6 +27,7 @@
     maybeSingle: () => Promise.resolve({ data: rows[t], error: null }), then: (f) => Promise.resolve({ data: rows[t], error: null }).then(f) }; return p; };
   const rpcs = { login_stats: { students: 5297, rooms: 146, staff: 262 }, hub_my_counts: role === 'teacher' ? { life: 12, academic: 3, general: 140, hr: 2 } : null,
     parent_view: { enabled: true, students: [{ id: '12345', prefix: 'เด็กชาย', first: 'ทดสอบ', last: 'ใจดีมากเป็นพิเศษยาวมาก', grade: 2, room: 9, no: 1, advisor: 'ครูสมมติ ทดลองระบบ', score: 95, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }, { id: '23456', prefix: 'เด็กหญิง', first: 'น้องสอง', last: 'ทดสอบ', grade: 1, room: 1, no: 5, advisor: 'ครูสมมติ', score: 100, baseScore: 100, term: '2/2569', photoPath: null, behavior: [] }] },
+    fs_me: { on: true, term: { id: 't' }, roles: [{ role: 'inspector', kind: 'area', grp: 'A' }] },
     ol_my_class: [{ name: 'เด็กชายทดสอบ', g: 2, r: 9, url: 'https://line.me/R/ti/g/abcdef' }, { name: 'เด็กหญิงน้องสอง', g: 1, r: 1, url: 'https://line.me/R/ti/g/ghijkl' }] };
   window.supabase = { createClient: () => ({ from: q, rpc: (f) => Promise.resolve({ data: rpcs[f], error: cntfail && f === 'hub_my_counts' ? new Error('offline') : null }),
     auth: { getSession: () => Promise.resolve({ data: { session: as === 'signin' ? null : { user: { id: 'u1' } } } }), onAuthStateChange() {} } }) };
@@ -57,6 +58,10 @@
   if (as === 'student' && !slfail) setTimeout(() => {
     { const h = document.querySelector('.pv-child > .pv-hero'); wins.push('order:' + (h && h.nextElementSibling && h.nextElementSibling.matches('#hub-acad') && h.nextElementSibling.nextElementSibling.matches('.m-hero') ? 'name>news>score' : 'WRONG')); }
     wins.push('acad:' + document.querySelectorAll('#hub-acad .acs-sec').length + ' sections, slides ' + document.querySelectorAll('#hub-acad .acs-slide').length + ', line box ' + document.querySelectorAll('#hub-acad .acs-room').length + ', line icons per child ' + [...document.querySelectorAll('.pv-child')].map((c) => [...c.querySelectorAll('.pv-quick [data-hub-sc]')].map((a) => a.dataset.hubSc).join('+') || '-').join(' | '));
+    { const b = document.querySelectorAll('[data-hub-5s]'), w = () => document.getElementById('hub-5s');
+      if (b.length !== 1) wins.push('5s:NO WINDOW'); else { b[0].click(); const f = w().querySelector('iframe'), r = f.getBoundingClientRect(), x = w().querySelector('button').getBoundingClientRect();
+        const ok = r.width === innerWidth && r.height > innerHeight * .8 && x.width >= 44 && x.height >= 44; w().querySelector('button').click(); const hid = w().hidden && !document.querySelector('#hub').inert;
+        b[0].click(); wins.push('5s:' + (ok && hid && w().querySelector('iframe') === f ? 'opens here, draft kept' : 'WRONG')); if (!params.has('five')) w().querySelector('button').click(); } }
     for (const sel of ['[data-pv-score]', '[data-pv-leave]', '[data-pv-care]']) {
       const b = document.querySelector('.pv-quick ' + sel); if (!b) { wins.push(sel + ':none'); continue; }
       b.click(); const t = document.querySelector('#dialog-root .dialog h2, #dialog-root .dialog-head h3, #dialog-root [class*=title]');

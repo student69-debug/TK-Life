@@ -30,6 +30,8 @@
 | `rpc parent_bundle` + `presence_ping` | DB | Student Life (parent.js) | ตอนเปิด และ**ทุก 100–160 วินาที**ขณะเปิดหน้า เป็นภาระหลักของหน้านักเรียน (ดู PERFORMANCE_REPORT นอกขอบเขต ข้อ E1) |
 | `../THK-Academic/` index + `student-module.js` / `.css` | Pages | TK-Academic | 1 ครั้งต่อการโหลดหน้า |
 | `acad_news`, `ol_my_class`, `mx_student_view` และอื่น ๆ | DB | TK-Academic (โมดูล) | ตอนเปิดหน้า และแชร์กันภายในโมดูล 5 วิ |
+| `rpc fs_me` | DB | TK ONE SERVICES (5ส.) | 1 ครั้งต่อการโหลดหน้านักเรียน (≈ 13 ms) ใช้ตัดสินว่าจะแสดงปุ่ม ตรวจ 5ส. ไหม · app.js `mountFives` |
+| `../TK-ONE_SERVICE/#/5s/check` ใน iframe | Pages + DB | TK ONE SERVICES | เฉพาะเมื่อนักเรียนทีมงานกดปุ่ม |
 
 ## กติกาเมื่อเพิ่มคำขอใหม่
 

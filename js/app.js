@@ -213,6 +213,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['25 ธ.ค. 2569', 'หน้านักเรียน: นักเรียนทีมงาน 5ส. มีปุ่ม "ตรวจ 5ส." เปิดหน้าตรวจเขตพื้นที่ของฝ่ายบริหารทั่วไปได้ในหน้านี้เลย'],
     ['18 ธ.ค. 2569', 'หน้ารวมทุกฝ่าย (ครู): ไอคอนของฝ่ายกิจการนักเรียนแสดงเฉพาะแอปที่ผู้ดูแลเปิดให้คุณใช้ · แอปอื่นกด "เข้าแอป" เพื่อดูทั้งหมด'],
     ['18 ธ.ค. 2569', 'ถ้าฐานข้อมูลมีผู้ใช้มากหรือเชื่อมต่อขัดข้องชั่วคราว จะขึ้นข้อความภาษาไทยและลองใหม่ให้เอง ไม่เด้งกลับหน้าเข้าสู่ระบบ'],
     ['18 ธ.ค. 2569', 'หน้าครูอัปเดตเฉพาะตัวเลขแจ้งเตือน ไม่โหลดทั้งหน้าใหม่ · เปิดหน้าซ้ำเร็วขึ้นและใช้อินเทอร์เน็ตน้อยลง'],
@@ -407,6 +408,34 @@
       });
     });
   }
+  /* ---- ตรวจ 5ส. (owner, 25 Dec 2026): TK ONE SERVICES' own check page, opened over this page. Contract: rpc fs_me() → { on, term, roles }
+     and the route #/5s/check. The icon is only for students in the 5S team; TK ONE SERVICES' database decides what they may do. ---- */
+  const FIVES_URL = '../TK-ONE_SERVICE/#/5s/check';
+  const fivesTeam = (m) => !!(m && m.on && m.term && Array.isArray(m.roles) && m.roles.length);
+  let fivesMe = null;   // one read per page life (Student Life redraws its page every 100–160 s)
+  function mountFives(root) {
+    (fivesMe || (fivesMe = rpc('fs_me').catch(() => { fivesMe = null; return null; }))).then((m) => {
+      const q = root.querySelector('.pv-child .pv-quick');
+      if (!fivesTeam(m) || !q || q.querySelector('[data-hub-5s]')) return;
+      q.insertAdjacentHTML('beforeend', `<button type="button" data-hub-5s><span class="m-q-ic">${icon('clipboard-check')}</span><span>ตรวจ 5ส.</span></button>`);
+      UI.refreshIcons();
+    });
+  }
+  // Closing only hides the window: that page keeps results not sent yet in memory, so removing the frame would lose them.
+  // shortcut: a hidden frame keeps its own timers until the page is reloaded; remove it on close if TK ONE SERVICES ever saves drafts.
+  function openFives() {
+    let w = $('#hub-5s');
+    if (!w) {
+      document.body.insertAdjacentHTML('beforeend', `<div id="hub-5s" class="hub-frame" role="dialog" aria-modal="true" aria-label="ตรวจ 5ส." hidden><div class="hub-frame-top"><b>ตรวจ 5ส.</b><button type="button" class="icon-btn" aria-label="ปิด">${icon('x')}</button></div><iframe src="${FIVES_URL}" title="ตรวจ 5ส. · TK ONE SERVICES"></iframe></div>`);
+      w = $('#hub-5s');
+      const close = () => { w.hidden = true; $('#hub').inert = false; document.body.classList.remove('modal-open'); document.querySelector('[data-hub-5s]')?.focus(); };
+      w.querySelector('button').onclick = close;
+      w.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      UI.refreshIcons();
+    }
+    w.hidden = false; $('#hub').inert = true; document.body.classList.add('modal-open'); w.querySelector('button').focus();
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-5s]')) openFives(); });
   let pageGen = 0;   // each student-page draw gets a number; a late answer of an older one is dropped
   async function studentPage() {
     const hub = $('#hub'), g = ++pageGen;
@@ -416,7 +445,7 @@
     ac.then(() => { if (g === pageGen && hub.querySelector('#gate .pv-main') && !hub.querySelector('#hub-acad')) mountAcad(hub); }).catch(() => {});
     try {
       await within(loadSL(), 20000);
-      await within(Parent.render((html) => { if (g !== pageGen) return; hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); }), 60000);   // Student Life retries a busy server itself (4 × 2–8 s), with its own loader
+      await within(Parent.render((html) => { if (g !== pageGen) return; hub.className = 'hub'; hub.innerHTML = `<div id="gate">${html}</div>`; dress(hub); UI.refreshIcons(); mountAcad(hub); mountFives(hub); }), 60000);   // Student Life retries a busy server itself (4 × 2–8 s), with its own loader
     } catch {
       if (g !== pageGen) return;
       pageGen++; slReady = null;   // a late answer of this try is dropped; ลองใหม่ starts a fresh load
@@ -510,7 +539,7 @@
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
-  window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
+  window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, mountFives, fivesTeam, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();

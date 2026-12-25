@@ -108,3 +108,9 @@ img.pv-photo:not([src]){visibility:hidden}
 .hub-q a:hover .hub-q-ic,.hub-q a:active .hub-q-ic{transform:scale(.94)}
 .hub-q>:nth-child(4n+2) .hub-q-ic{background:#FDECEC;color:#C70E14}.hub-q>:nth-child(4n+3) .hub-q-ic{background:#E7F6EC;color:#15803D}.hub-q>:nth-child(4n) .hub-q-ic{background:#FFF4DB;color:#B45309}
 .hub-dsec [data-hub-all]{display:block;margin:8px auto 0}
+/* a department's page opened over the student page (ตรวจ 5ส.) */
+.hub-frame{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#fff;padding-top:env(safe-area-inset-top)}
+.hub-frame[hidden]{display:none}
+.hub-frame-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 16px;border-bottom:1px solid var(--line);color:var(--navy-800);font-family:var(--font-display)}
+.hub-frame-top .icon-btn{width:44px;height:44px}
+.hub-frame iframe{flex:1;width:100%;min-height:0;border:0}

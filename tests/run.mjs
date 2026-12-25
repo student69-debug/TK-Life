@@ -336,6 +336,19 @@ await check('student page redraws reuse the TK-Academic section for 10 min inste
   mountAcad(root()); await new Promise(r => setTimeout(r, 0));
   assert.equal(renders, 2); assert.notEqual(placed[2], placed[0]); // after 10 min: drawn fresh
 });
+await check('ตรวจ 5ส.: only for the 5S team, once per redraw, one read per page', async () => {
+  let reads = 0, me = null;
+  const env = { ...ctx, UI: { ...ctx.UI, refreshIcons() {} }, supabase: { createClient: () => ({ rpc: async (f) => { if (f === 'fs_me') reads++; return { data: me, error: null }; }, auth: { getSession: () => new Promise(() => {}), onAuthStateChange() {} } }) } };
+  env.window = env;
+  const load = () => { vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env); return env.Hub._test; };
+  const page = () => { const q = { html: '', querySelector: () => (q.html ? {} : null), insertAdjacentHTML: (_, h) => { q.html += h; } }; return { q, querySelector: () => q }; };
+  const run = async (T, p) => { T.mountFives(p); await new Promise((r) => setTimeout(r, 0)); };
+  const team = { on: true, term: { id: 't' }, roles: [{ role: 'inspector', kind: 'area', grp: 'A' }] };
+  for (const no of [null, { on: false, admin: false }, { ...team, roles: [] }, { ...team, term: null }]) { me = no; const p = page(); await run(load(), p); assert.equal(p.q.html, ''); }
+  me = team; reads = 0; const T = load(), a = page(), b = page();
+  await run(T, a); await run(T, a); await run(T, b);
+  assert.equal(a.q.html.match(/data-hub-5s/g).length, 1); assert.ok(b.q.html.includes('ตรวจ 5ส.')); assert.equal(reads, 1);
+});
 const { validShot } = await import('../tools/shot-result.mjs');
 t('screen checker rejects missing results, overflow and JavaScript errors', () => {
   for (const w of [375, 768, 1280]) {
