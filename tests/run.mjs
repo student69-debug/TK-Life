@@ -247,6 +247,22 @@ await check('an older boot never paints over a newer one', async () => {
   await second;
   assert.equal(draws, 1);
 });
+await check('student teacher account (role intern): one card to TK HR, no department tiles, no counts asked', async () => {
+  const hub = {};
+  let counts = 0;
+  const env = { ...ctx, document: { ...ctx.document, hidden: false, querySelector: (q) => (q === '#hub' ? hub : {}) }, UI: { ...ctx.UI, refreshIcons() {} },
+    supabase: { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'i' } } } }), onAuthStateChange() {} },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 'i', role: 'intern' }, error: null }) }) }) }),
+      rpc: async () => { counts++; return { data: {}, error: null }; } }) } };
+  env.setTimeout = setTimeout; env.clearTimeout = clearTimeout;
+  env.window = env;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), env);
+  await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+  assert.match(hub.innerHTML, /ใช้ได้เฉพาะเว็บ TK HR/);
+  assert.match(hub.innerHTML, /href="\.\.\/TK-HR\/"/);
+  assert.match(hub.innerHTML, /data-out/);
+  assert.equal(counts, 0, 'no department counts for a student teacher');
+});
 await check('database busy while signed in: plain Thai busy card, session kept, retries by itself with a growing wait', async () => {
   const hub = { querySelector: () => btn }, btn = {}, waits = [];
   let profiles = 0;
