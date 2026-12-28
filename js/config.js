@@ -8,5 +8,5 @@ window.SA_CONFIG = {
    เปิดที่นี่แล้วฐานข้อมูลยังตัดสินอีกชั้นว่าใครเข้าได้ (hub_rollout) · ขั้นตอน: TK_LIFE_GO_LIVE_CHECKLIST.md */
 window.TK_RELEASE = {
   api: 'rkgieumuwmsfjczradir.supabase.co', origin: 'https://student69-debug.github.io', base: '/TK-Life/',
-  home: false, admin: false, confirmation: false, writes: false, sync: false,
+  home: true, admin: false, confirmation: false, writes: false, sync: false,
 };
