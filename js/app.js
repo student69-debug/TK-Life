@@ -247,6 +247,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['29 ธ.ค. 2569', 'หน้าเมนูใหม่: มีทางลัดเดิมของทุกฝ่ายครบ · ปุ่ม "ใช้หน้าเดิม" อยู่ท้ายหน้าแรก และเครื่องนี้จะจำไว้จนกว่าจะกด "ใช้หน้าใหม่"'],
     ['27 ธ.ค. 2569', 'ออกจากระบบแล้วซ่อนข้อมูลทันที และบอกถ้าระบบยังไม่ยืนยันการออก · ถ้ามีคนเข้าบัญชีอื่นในเบราว์เซอร์เดียวกัน หน้านี้ล้างข้อมูลเดิมแล้วเปิดใหม่เอง · แตะแจ้งเตือนข่าว ปฏิทิน และงานอื่นของฝ่ายวิชาการแล้วเปิดเว็บวิชาการถูกหน้า'],
     ['25 ธ.ค. 2569', 'หน้านักเรียน: นักเรียนทีมงาน 5ส. มีปุ่ม "ตรวจ 5ส." เปิดหน้าตรวจเขตพื้นที่ของฝ่ายบริหารทั่วไปได้ในหน้านี้เลย'],
     ['19 ธ.ค. 2569', 'บัญชีนักศึกษาฝึกประสบการณ์ไม่เห็นหน้ารวมทุกฝ่ายแล้ว ขึ้นข้อความว่าใช้ได้เฉพาะ TK HR พร้อมปุ่มไปที่ TK HR'],
@@ -291,8 +292,11 @@
     if (Array.isArray(m[6]) && m[6].length && !m[6].includes(p.role)) return false;
     const a = m[5]; if (!a) return true;
     return schoolApps[a] !== false && (p.role === 'admin' || !(p.app_access && p.app_access[a] === false)); };
-  const loadSchoolApps = () => appsAsked ||= (async () => within(sb.from('app_settings').select('apps').limit(1).maybeSingle(), 8000))()
-    .then(({ data }) => { schoolApps = (data && data.apps && typeof data.apps === 'object') ? data.apps : {}; }, () => { appsAsked = null; });
+  // the school's app switches (no personal data): kept 1 h on this device, so coming back from a department asks nothing. Looks only: the department's site refuses at once
+  const loadSchoolApps = () => { let k = null; try { k = JSON.parse(ls.get('tklife-apps')); } catch (x) { /* */ }
+    const age = k && k.a && typeof k.a === 'object' ? Date.now() - k.t : -1; if (age >= 0 && age < 36e5) { schoolApps = k.a; return appsAsked ||= Promise.resolve(); }
+    return appsAsked ||= (async () => within(sb.from('app_settings').select('apps').limit(1).maybeSingle(), 8000))()
+    .then(({ data, error }) => { const ok = !error && data && data.apps && typeof data.apps === 'object'; schoolApps = ok ? data.apps : {}; if (ok) ls.set('tklife-apps', JSON.stringify({ t: Date.now(), a: schoolApps })); }, () => { appsAsked = null; }); };
   const menusOf = (id) => (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable);
   let menusAsked = null;
   // public menu lists (no personal data): kept 6 h on this device, then asked again; always cleaned by cleanMenu
@@ -378,7 +382,7 @@
     countWarning = fresh ? '' : r.st === 'denied' ? '<div class="notice warn" role="status">บัญชีนี้ไม่มีสิทธิ์อ่านจำนวนแจ้งเตือนแล้ว</div>' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
       (Object.keys(counts).length ? ' · แสดงค่าล่าสุด' : '') + '</div>';
     me = p;
-    $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
+    $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">${toNew()}
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
       <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
       ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-dsecs">${sections()}</div>
@@ -424,6 +428,7 @@
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
     if (fromGrid && !root.querySelector('[data-hub-home]')) root.insertAdjacentHTML('afterbegin', `<button type="button" class="btn ghost hub-back" data-hub-home>${icon('arrow-left', 'i16')}กลับหน้าเมนู</button>`);
+    if (choseOld() && !fromGrid && !root.querySelector('[data-hub-tonew]')) root.insertAdjacentHTML('afterbegin', toNew());
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ในที่เดียว · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button>`;
   }
   /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
@@ -535,7 +540,11 @@
   const HOME_KEY = 'tklife-home', CLOSED_TTL = 10 * 60e3;   // {u, v: 'new' | 'old', t}: which page this account had here (never a right)
   let grid = null;
   const homeMark = () => { try { const m = JSON.parse(localStorage.getItem(HOME_KEY)); return m && m.u === uidOf(shown) ? m : null; } catch (e) { return null; } };
-  const setMark = (v) => ls.set(HOME_KEY, JSON.stringify({ u: uidOf(shown), v, t: Date.now() }));
+  const setMark = (v, keep) => ls.set(HOME_KEY, JSON.stringify({ u: uidOf(shown), v, t: Date.now(), ...(keep ? { keep: 1 } : {}) }));
+  // the person chose the page of before: it stays until they choose the new one again (this device, this account; no request is sent meanwhile)
+  const choseOld = () => { const m = homeMark(); return !!(REL.home && m && m.v === 'old' && m.keep); };
+  const toNew = () => (choseOld() ? `<button type="button" class="btn ghost hub-back" data-hub-tonew>${icon('sparkles', 'i16')}ใช้หน้าใหม่</button>` : '');
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-tonew]')) { setMark('new'); location.reload(); } });
   // the page's own counts request for the menu version check: shared, and only when its cycle is due (never for students)
   const hubCounts = async (s) => { const p = current, r = await readCounts(); if (r.id !== s.uid + ' ' + s.sid) return { st: 'gone' }; if (p) showCounts(p, r); return r; };
   hubCounts.due = () => !!current && current.role !== 'parent' && !document.hidden && ((!!countsReq && countsReq.id === live) || Date.now() >= countsNext);
@@ -547,10 +556,11 @@
   // true = this account's page was drawn here (menu page, or a card that says what is wrong) · false = the page of today
   async function newHome(p, g) {
     const m = homeMark();
-    if (m && m.v === 'old' && Date.now() - m.t < CLOSED_TTL) return false;
+    if (m && m.v === 'old' && (m.keep || Date.now() - m.t < CLOSED_TTL)) return false;
     let css, r = null;
     try { css = await within(loadNew(), 12000); r = await within(TK.call('data', null, limitSignal(12000)), 13000); } catch (e) { r = null; }
     if (g !== bootGen) return true;
+    if (r && r.ok && p.role === 'parent' && !r.j?.catalog?.apps?.length) return false;   // no menu published for students yet: their own page, never an empty one
     if (r && r.ok) { setMark('new'); mountGrid(p, r, css); return true; }
     if (r && (r.status === 401 || r.status === 409)) { switched(); return true; }
     // not in the trial, switched off, or not installed: today's page. Any other refusal is about rights: say it, no old menus
@@ -584,7 +594,8 @@
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; const part = p.role === 'parent' && /^parent\?open=(\w+)$/.exec(a.route || ''); if (p.role === 'parent' && (d.id === 'life' || part)) return openStudent(part && Object.hasOwn(PARTS, part[1]) && PARTS[part[1]][0] === d.id ? part[1] : null); markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
       bell: () => (p.role === 'parent' ? openStudent() : tbOpen('bell')), student: () => openStudent(), news: whatsNew, signOut,
-      today: () => { setMark('old'); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
+      legacy: p.role === 'parent' ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
+      today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL })) : null });
     if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));
   }

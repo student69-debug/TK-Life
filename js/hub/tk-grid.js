@@ -49,6 +49,7 @@
 
     /* ---- state of ONE session. Whoever signs in next gets a new mount (js/app.js), so nothing here is ever handed over ---- */
     let dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
+      links = [], showOld = false,   // shortcuts of the page of today (host.legacy), see legacy()
       kids = null;   // the children of a student / parent account as the student page shows them (host.kids); null = not known: only the way to that page is shown
     // freshness: cv = {ver, perm} on screen. Checked on a view switch / tab return, at most once a minute, longer after failures;
     // nothing while hidden or offline, no polling. minVer = newest version known; catGen makes earlier reads useless
@@ -175,7 +176,8 @@
       put(finder(), 2); if (pins.size) put(favCard(m), 4);
       const all = btn('ดูทั้งหมด ›', 'all', 'lk'), fc = card('เมนูของฉัน', all, feat.length ? grid(showAll ? feat : feat.slice(0, N)) : node('p', 'ยังไม่มีเมนูที่ฝ่ายต่าง ๆ เผยแพร่ไว้ที่หน้าแรกสำหรับบัญชีนี้', 'empty'));
       if (feat.length > N) { const d = node('div', null, 'more'), b = btn(showAll ? 'แสดงน้อยลง' : 'แสดงเพิ่มเติม (' + (feat.length - N) + ')', 'more'); b.setAttribute('aria-expanded', String(showAll)); d.append(b); fc.append(d); }
-      put(fc, 3); if (rec.length) put(card('ใช้งานล่าสุด', null, grid(rec.map((k) => m.get(k)), true)), 5);
+      const l = legacy(m); if (m.size || !l.length) put(fc, 3); if (l.length) put(legacyCard(l), 3); if (rec.length) put(card('ใช้งานล่าสุด', null, grid(rec.map((k) => m.get(k)), true)), 5);
+      const back = node('div', null, 'more'); back.append(btn('ใช้หน้าเดิม', 'today', 'btn')); w.append(back);   // stays on the page of before until the person chooses again
       return w;
     }
     function menuView(m) {
@@ -185,11 +187,21 @@
       if (host.staff) { const g = node('div', null, 'sites'); for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; const n = host.count(d.id); b.append(i, node('span', d.name + ' · ' + d.site, 'lb')); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); } w.append(card('เข้าเว็บของฝ่าย', null, g)); }
       return w;
     }
+    // the shortcuts of the page of today that the central menus do not have yet: same list, same filter, same addresses (host.legacy). Nobody loses a service;
+    // a menu that gets published takes its place here by itself. Not from the registry: a Hold there stays a Hold
+    const legacy = (m) => { const have = new Set([...m.values()].map((a) => a.dept + '/' + (a.route || ''))); return links.filter((o) => ORDER.includes(o.dept) && !have.has(o.dept + '/' + o.route)); };
+    const oldTile = (o) => { const b = tile(o); b.dataset.act = 'oldopen'; b.dataset.k = String(links.indexOf(o)); return b; };
+    function legacyCard(l) {
+      const N = matchMedia('(min-width:1024px)').matches ? 16 : 12, g = node('div', null, 'grid'), c = card('ทางลัดเดิมของฝ่าย', l.length + ' รายการ', g); g.append(...(showOld ? l : l.slice(0, N)).map(oldTile));
+      if (l.length > N) { const d = node('div', null, 'more'), b = btn(showOld ? 'แสดงน้อยลง' : 'แสดงเพิ่มเติม (' + (l.length - N) + ')', 'moreold'); b.setAttribute('aria-expanded', String(showOld)); d.append(b); c.append(d); }
+      return c;
+    }
     function hits(m) {
-      const t = q.trim().toLowerCase(), list = t ? robin([...m.values()]).filter((a) => (a.label + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : robin([...m.values()]), b = node('div', null, 'hits'); b.id = 'hits';
-      if (!list.length) b.append(node('p', 'ไม่พบเมนูที่ตรงกับคำค้น', 'empty'));
+      const t = q.trim().toLowerCase(), list = t ? robin([...m.values()]).filter((a) => (a.label + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : robin([...m.values()]), b = node('div', null, 'hits'), more = legacy(m).filter((o) => !t || (o.label + ' ' + (o.words || '') + ' ' + DNAME[o.dept] + ' ' + DTH[o.dept]).toLowerCase().includes(t)); b.id = 'hits';
+      if (!list.length && !more.length) b.append(node('p', 'ไม่พบเมนูที่ตรงกับคำค้น', 'empty'));
       for (const a of list) { const r = node('div', null, 'row d-' + a.dept), g = btn(null, 'open', 'go', key(a)), ic = node('span', null, 'ic'), p = stored.pins.includes(key(a)); g.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept]); ic.append(svg(a.icon)); g.append(ic, node('span', a.label, 'lb'), node('small', DTH[a.dept])); r.append(g);
         if (canSave()) { const s = btn(p ? '★' : '☆', 'pin', 'ib', key(a)); s.setAttribute('aria-pressed', String(p)); s.setAttribute('aria-label', (p ? 'เอาออกจากเมนูโปรด ' : 'เพิ่มเป็นเมนูโปรด ') + a.label); r.append(s); } b.append(r); }
+      for (const o of more) { const r = node('div', null, 'row d-' + o.dept), g = btn(null, 'oldopen', 'go', String(links.indexOf(o))), ic = node('span', null, 'ic'); g.setAttribute('aria-label', o.label + ' · ' + DNAME[o.dept]); ic.append(svg(o.icon)); g.append(ic, node('span', o.label, 'lb'), node('small', DTH[o.dept])); r.append(g); b.append(r); }
       return b;
     }
     function searchView(m) { const w = node('div'); w.append(node('h1', 'ค้นหาเมนู', 'vt'), finder(), hits(m), node('p', 'ค้นจากเมนูที่บัญชีนี้ใช้ได้เท่านั้น' + (canSave() ? ' · แตะ ☆ เพื่อเพิ่มเป็นเมนูโปรด (สูงสุด ' + PIN_MAX + ')' : ''), 'note')); return w; }
@@ -266,7 +278,7 @@
       window.scrollTo(0, 0); check(); host.refresh();
     }
     const theme = (t) => { t === 'dark' ? box.setAttribute('data-theme', 'dark') : box.removeAttribute('data-theme'); const b = $('[data-act=theme]'); b.replaceChildren(svg(t === 'dark' ? 'sun' : 'moon')); b.setAttribute('aria-label', t === 'dark' ? 'ใช้พื้นสว่าง' : 'ใช้พื้นมืด'); };
-    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), student: () => host.student(), bell: () => host.bell(), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(), admin: openAdmin, recheck: () => check(true),
+    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), student: () => host.student(), bell: () => host.bell(), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: openAdmin, recheck: () => check(true),
       theme: () => { const t = box.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tklife-theme', t); } catch (e) { /* this visit */ } theme(t); },
       retry: () => { state = 'ready'; minVer = null; minSeq = 0; $('#views').replaceChildren(node('p', 'กำลังโหลดเมนู…', 'loading')); reload(); },
       all: () => go('menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
@@ -279,6 +291,7 @@
 
     let t0 = null; try { t0 = localStorage.getItem('tklife-theme'); } catch (e) { /* */ }
     theme(t0); take(host.first.j, 0); draw();
+    if (host.legacy) host.legacy().then((l) => { if (dead || !Array.isArray(l) || !l.length) return; links = l; if (state === 'ready' && (view === 'home' || view === 'search')) draw(view === 'search'); }, () => { /* the central menus alone */ });
     if (host.kids) host.kids().then((k) => { if (dead || !k) return; kids = k; if (view === 'home' && state === 'ready') draw(); });
     const r0 = ss.get(RECENT()); if (Array.isArray(r0) && r0.length && canSave()) { ss.set(RECENT(), null); for (const x of r0.reverse()) if (apps().has(x.k)) queue.push({ op: 'recent', k: x.k, t: Number(x.t) || 0 }); if (queue.length) { recompute(); draw(); saveT = setTimeout(flush, 800); } }
     return { setCounts, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = kids = null; queue = []; root.replaceChildren(); } };
