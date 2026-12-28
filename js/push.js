@@ -112,12 +112,16 @@
     try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ badge: n }); } catch (e) { /* no worker */ }
   }
   // sign-out on a shared phone: the next person must not get this account's notifications (row removed while still signed in)
-  async function off() {
-    okDrop();
-    const s = able() && await sub().catch(() => null);
-    if (!s) return;
+  // db = also delete the device row (only possible while this account is still signed in). The two results are told apart:
+  // 'ok' | 'fail' | 'timeout' | 'skip' (not asked) | 'none' (this device had no notifications)
+  async function off({ db = true, ms = 4000 } = {}) {
+    okDrop(); checked = confirmation = undefined;
+    const cap = (p) => { let t; return Promise.race([Promise.resolve(p).then((r) => (r === false ? 'fail' : 'ok'), () => 'fail'), new Promise((ok) => { t = setTimeout(() => ok('timeout'), ms); })]).finally(() => clearTimeout(t)); };
+    let s = null; if (able()) await cap(sub().then((x) => { s = x; }));
+    if (!s) return { db: 'none', browser: 'none' };
     // both at once: a slow database must not stop the browser side (the browser unsubscribe alone already stops delivery)
-    await Promise.allSettled([rpc('push_unsubscribe', { p_endpoint: s.endpoint }), s.unsubscribe()]);
+    const [d, b] = await Promise.all([db ? cap(rpc('push_unsubscribe', { p_endpoint: s.endpoint })) : 'skip', cap(s.unsubscribe())]);
+    return { db: d, browser: b };
   }
   window.Push = { register, state, enable, slot, fill, fillAll, badge, off };
 })();

@@ -21,6 +21,40 @@
   const stamp = document.currentScript?.src.match(/\?v=[a-z0-9]+/i)?.[0] || '';
   const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
 
+  /* ---- RC (27 Dec 2026): release switches (js/config.js TK_RELEASE), every one off unless it is exactly true AND the file belongs to this
+     database, address and folder. Off = the pages below work as before and nothing new is loaded or asked. They only open the
+     page's side: the database has its own switches (kill, allow-list) and decides every read and write again. ---- */
+  const REL = (() => {
+    const r = window.TK_RELEASE, api = String(SA_CONFIG.supabaseUrl).replace(/^https?:\/\//, '').split('/')[0];
+    const fits = !!r && typeof r === 'object' && r.api === api && r.origin === location.origin && typeof r.base === 'string' && r.base.length > 1 && location.pathname.startsWith(r.base);
+    return Object.fromEntries(['home', 'admin', 'confirmation', 'writes', 'sync'].map((k) => [k, fits && r.home === true && r[k] === true]));
+  })();
+
+  /* ---- who is on this page: account + session of the access token (never shown, never sent; the server decides rights) ---- */
+  const idOf = (s) => { if (!s || !s.user) return ''; let c = null; try { c = JSON.parse(atob(String(s.access_token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { /* unreadable token: account only */ } return s.user.id + ' ' + ((c && c.session_id) || ''); };
+  const uidOf = (id) => String(id || '').split(' ')[0];
+  let live = null, shown = '';   // live = what the client last said (null = not asked yet, '' = nobody) · shown = whose data is on screen
+  // every news about the session goes through here: another account = the page is emptied at once and starts over
+  function seen(id) {
+    live = id;
+    if (!shown || !id || id === shown) return;
+    if (uidOf(id) !== uidOf(shown) || grid) switched(); else shown = id;   // same person signed in again: the page stays, older requests are dropped
+  }
+  const ident = async () => { const r = await within(sb.auth.getSession(), 8000); if (!r || r.error || !r.data) throw new Error('session'); const id = idOf(r.data.session); seen(id); return id; };
+  // nothing of the person on screen may stay: name, numbers, dialogs, children's data, kept modules, running draws
+  function clearPage(text) {
+    pageGen++; bootGen++; current = null; shown = ''; me = null; counts = {}; countWarning = '';
+    countsReq = null; countsAt = countsNext = countsFails = 0; acKeep = acSc = null;
+    if (grid) { grid.unmount(); grid = null; }
+    const d = $('#dialog-root'), hub = $('#hub');
+    if (d) d.innerHTML = '';
+    document.querySelectorAll('.cf-scrim').forEach((x) => x.remove());
+    fivesMe = null; $('#hub-5s')?.remove(); hub.inert = false; document.body.classList.remove('modal-open');   // the 5S window sits outside #hub and is that person's
+    hub.className = 'hub'; hub.innerHTML = `<div class="card hub-card" role="status"><p class="muted">${text}</p></div>`;
+    if (window.Push && Push.badge) Push.badge(0);
+  }
+  function switched() { clearPage('บัญชีในเบราว์เซอร์นี้เปลี่ยนแล้ว กำลังเปิดหน้าใหม่…'); location.reload(); }
+
   // the 4 departments of the logo; sites are siblings on student69-debug.github.io
   const DEPTS = [
     { id: 'life', name: 'กิจการนักเรียน', site: 'Student Life', url: '../Student-Affairs---Thk/', ic: 'heart-handshake', logo: '../Student-Affairs---Thk/img/brand.webp' },
@@ -31,8 +65,8 @@
   ];
   const dept = (id) => DEPTS.find((d) => d.id === id);
   // which department a notice belongs to (same split as public.hub_my_counts)
-  // a notification's url alone (tapped push) names THK-Academic by the same routes as private.push_notify
-  const ACAD = /^#\/(sv|tt|sub|lp|admins|academic)([/?]|$)/;
+  // a notification's url alone (tapped push) names THK-Academic by its routes (none of them exists at Student Life)
+  const ACAD = /^#\/(sv|tt|sub|lp|admins|academic|news|cal|mx|ol|fu|ns|rs|ev)([/?]|$)/;
   const deptOf = (n) => (n.src === 'hr' || /^hr-/.test(n.tag || '') ? 'hr' : n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
   // a notice link: only '#/…' routes of the department's site, never anything else from the data
   const noticeHref = (n) => { const d = dept(deptOf(n)); const u = n.url || ''; return d.id === 'general' || !/^#\/[\w\-/?=&.%]*$/.test(u) ? d.url : d.url + u; };
@@ -213,6 +247,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['27 ธ.ค. 2569', 'ออกจากระบบแล้วซ่อนข้อมูลทันที และบอกถ้าระบบยังไม่ยืนยันการออก · ถ้ามีคนเข้าบัญชีอื่นในเบราว์เซอร์เดียวกัน หน้านี้ล้างข้อมูลเดิมแล้วเปิดใหม่เอง · แตะแจ้งเตือนข่าว ปฏิทิน และงานอื่นของฝ่ายวิชาการแล้วเปิดเว็บวิชาการถูกหน้า'],
     ['25 ธ.ค. 2569', 'หน้านักเรียน: นักเรียนทีมงาน 5ส. มีปุ่ม "ตรวจ 5ส." เปิดหน้าตรวจเขตพื้นที่ของฝ่ายบริหารทั่วไปได้ในหน้านี้เลย'],
     ['19 ธ.ค. 2569', 'บัญชีนักศึกษาฝึกประสบการณ์ไม่เห็นหน้ารวมทุกฝ่ายแล้ว ขึ้นข้อความว่าใช้ได้เฉพาะ TK HR พร้อมปุ่มไปที่ TK HR'],
     ['18 ธ.ค. 2569', 'หน้ารวมทุกฝ่าย (ครู): ไอคอนของฝ่ายกิจการนักเรียนแสดงเฉพาะแอปที่ผู้ดูแลเปิดให้คุณใช้ · แอปอื่นกด "เข้าแอป" เพื่อดูทั้งหมด'],
@@ -299,19 +334,48 @@
     draw(); setTimeout(() => inp.focus(), 50);
   }
 
-  // counts: one request at a time (shared), next one after 3–4 min (jitter so 1,000 open pages don't ask together), backoff on errors
+  // counts: one request at a time (shared), next one after 3–4 min (jitter so 1,000 open pages don't ask together), backoff on errors.
+  // Each request belongs to the account + session it was started in (RC): asked again for another one, and an answer that comes
+  // after the session changed is dropped before anything is drawn or scheduled.
+  // st: 'ok' (c = numbers) · 'net' could not read · 'denied' refused · 'gone' that session ended · 'owner' another account's answer
   let countsReq = null, countsAt = 0, countsNext = 0, countsFails = 0;
-  const fetchCounts = () => countsReq ||= within(rpc('hub_my_counts'), 10000).then((c) => {
-    countsAt = Date.now(); countsFails = 0; countsNext = countsAt + 180e3 + Math.random() * 60e3; return c;
-  }, () => { countsNext = Date.now() + Math.min(60e3 * 2 ** countsFails++, 30 * 60e3); return null; }).finally(() => { countsReq = null; });
+  function readCounts() {
+    const id = live;
+    if (countsReq && countsReq.id === id) return countsReq.p;
+    const r = { id }, mine = async () => { if (id === null) return ''; try { return (await ident()) === id ? '' : 'gone'; } catch (e) { return 'net'; } };
+    const later = (st) => { if (countsReq === r) countsNext = Date.now() + Math.min(60e3 * 2 ** countsFails++, 30 * 60e3); return { id, st }; };
+    countsReq = r;
+    r.p = (async () => {
+      let no = await mine(), c;
+      if (no) return no === 'gone' ? { id, st: no } : later(no);
+      try { c = await within(rpc('hub_my_counts'), 10000); } catch (e) { c = undefined; no = e && (e.code === '42501' || e.code === 'PGRST301') ? 'denied' : 'net'; }
+      const after = await mine();
+      if (after === 'gone' || countsReq !== r) return { id, st: 'gone' };
+      if (no || after) return later(no || after);
+      if (c === null) return later('denied');   // null = this account is not staff (any more)
+      if (c && c.hub && c.hub.uid && id && c.hub.uid !== uidOf(id)) return later('owner');
+      countsAt = Date.now(); countsFails = 0; countsNext = countsAt + 180e3 + Math.random() * 60e3;
+      return { id, st: 'ok', c };
+    })().finally(() => { if (countsReq === r) countsReq = null; });
+    return r.p;
+  }
+  const fetchCounts = () => readCounts().then((r) => (r.st === 'ok' ? r.c : null));
+  // new numbers on the page that is open now (menu page or the page of today); refused = the old numbers go away
+  function showCounts(p, r) {
+    if (current !== p || (r.st !== 'ok' && r.st !== 'denied')) return;
+    if (r.st === 'ok' && JSON.stringify(r.c) === JSON.stringify(counts)) return;
+    if (!grid) { staffPage(p, r); return; }
+    counts = r.st === 'ok' ? r.c : {}; grid.setCounts(); if (window.Push) Push.badge(total());
+  }
   async function staffPage(p, pre) {
     // owner, 13 Dec 2026: no notice list on the teacher page, only each department's count of this person's unread notices
     const g = ++pageGen;
-    const [fresh] = await Promise.all([pre !== undefined ? pre : fetchCounts(), loadSchoolApps()]);   // app switches with the counts: no flash of hidden icons
-    if (g !== pageGen) return;
-    if (me?.id !== p.id) counts = {};
-    if (fresh) counts = fresh;
-    countWarning = fresh ? '' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
+    const [r] = await Promise.all([pre !== undefined ? pre : readCounts(), loadSchoolApps()]);   // app switches with the counts: no flash of hidden icons
+    if (g !== pageGen || r.st === 'gone' || r.st === 'owner') return;   // the account changed while waiting: never drawn
+    const fresh = r.st === 'ok';
+    if (me?.id !== p.id || r.st === 'denied') counts = {};
+    if (fresh) counts = r.c;
+    countWarning = fresh ? '' : r.st === 'denied' ? '<div class="notice warn" role="status">บัญชีนี้ไม่มีสิทธิ์อ่านจำนวนแจ้งเตือนแล้ว</div>' : '<div class="notice warn" role="status">โหลดจำนวนแจ้งเตือนไม่สำเร็จ' +
       (Object.keys(counts).length ? ' · แสดงค่าล่าสุด' : '') + '</div>';
     me = p;
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">
@@ -359,6 +423,7 @@
     if (top) { const im = top.querySelector('img'), b = top.querySelector('b'), sp = top.querySelector('span'); if (im) im.src = 'img/hub-mark.png' + stamp; if (b) b.textContent = 'ศูนย์รวมทุกฝ่าย'; if (sp) sp.textContent = 'นักเรียน / ผู้ปกครอง · ศูนย์รวมทุกฝ่าย'; }
     // footer: the hub gathers every department, not only Student Life (owner, 13 Dec 2026)
     const foot = root.querySelector('.pv-foot');
+    if (fromGrid && !root.querySelector('[data-hub-home]')) root.insertAdjacentHTML('afterbegin', `<button type="button" class="btn ghost hub-back" data-hub-home>${icon('arrow-left', 'i16')}กลับหน้าเมนู</button>`);
     if (foot) foot.innerHTML = `${icon('info', 'i16')}ข้อมูลจากทุกฝ่ายของโรงเรียน (กิจการนักเรียน · วิชาการ · บริหารทั่วไป · บริหารงานบุคคล) รวมไว้ในที่เดียว · หากข้อมูลไม่ถูกต้องหรือมีข้อสงสัย กรุณาติดต่อครูที่ปรึกษา · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button>`;
   }
   /* ---- ฝ่ายวิชาการ (owner, 14 Dec 2026): TK-Academic's own student module (window.AcadStudent.render, js/student-module.js +
@@ -464,6 +529,76 @@
     return Promise.race([p, limit]).finally(() => clearTimeout(timer));
   }
 
+  /* ---- RC · the menu page of every department (js/hub/tk-grid.js, look = TK-Life-BC-v3.2), only with TK_RELEASE.home on.
+     Same client, same session, same counts cycle; its files are loaded only for it. The database says who is in the trial
+     (hub_home refuses with reason 'closed'): those people get the page of today. ---- */
+  const HOME_KEY = 'tklife-home', CLOSED_TTL = 10 * 60e3;   // {u, v: 'new' | 'old', t}: which page this account had here (never a right)
+  let grid = null;
+  const homeMark = () => { try { const m = JSON.parse(localStorage.getItem(HOME_KEY)); return m && m.u === uidOf(shown) ? m : null; } catch (e) { return null; } };
+  const setMark = (v) => ls.set(HOME_KEY, JSON.stringify({ u: uidOf(shown), v, t: Date.now() }));
+  // the page's own counts request for the menu version check: shared, and only when its cycle is due (never for students)
+  const hubCounts = async (s) => { const p = current, r = await readCounts(); if (r.id !== s.uid + ' ' + s.sid) return { st: 'gone' }; if (p) showCounts(p, r); return r; };
+  hubCounts.due = () => !!current && current.role !== 'parent' && !document.hidden && ((!!countsReq && countsReq.id === live) || Date.now() >= countsNext);
+  const connect = () => { window.TK ||= TKSupabase(sb, { counts: hubCounts, leave: signOut, writes: REL.writes }); };
+  const addCss = (href) => fetch(href).then((r) => { if (!r.ok) throw new Error('css'); return r.text(); });   // for the page's own shadow root
+  let newFiles = null;
+  const loadNew = () => (newFiles ||= Promise.all([window.TKSupabase || loadScript('js/hub/tk-supabase.js' + stamp), window.TKGrid || loadScript('js/hub/tk-grid.js' + stamp), addCss('css/hub-app.css' + stamp)])
+    .then(([, , css]) => { connect(); return css; }).catch((e) => { newFiles = null; throw e; }));
+  // true = this account's page was drawn here (menu page, or a card that says what is wrong) · false = the page of today
+  async function newHome(p, g) {
+    const m = homeMark();
+    if (m && m.v === 'old' && Date.now() - m.t < CLOSED_TTL) return false;
+    let css, r = null;
+    try { css = await within(loadNew(), 12000); r = await within(TK.call('data', null, limitSignal(12000)), 13000); } catch (e) { r = null; }
+    if (g !== bootGen) return true;
+    if (r && r.ok) { setMark('new'); mountGrid(p, r, css); return true; }
+    if (r && (r.status === 401 || r.status === 409)) { switched(); return true; }
+    // not in the trial, switched off, or not installed: today's page. Any other refusal is about rights: say it, no old menus
+    if (r && (r.status === 404 || (r.status === 403 && r.j && r.j.reason === 'closed'))) { setMark('old'); return false; }
+    if (r && r.status !== 403) r = null;   // busy / fault / other answer = could not load
+    if (!r && !(m && m.v === 'new')) return false;   // never had the menu page here: a fault of it must not hold up anyone's page
+    $('#hub').innerHTML = `${head(p.name || p.email, 'ศูนย์รวมทุกฝ่าย')}<div class="card hub-card" role="alert"><p><b>${r && r.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ใช้หน้าเมนู' : 'โหลดเมนูไม่สำเร็จ'}</b></p><p class="muted">${r && r.status === 403 ? 'ถ้าคิดว่าไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ' : 'ระบบอาจมีผู้ใช้มากหรืออินเทอร์เน็ตช้า ยังอยู่ในระบบ ไม่ต้องเข้าสู่ระบบใหม่'}</p><button type="button" class="btn primary" style="min-height:44px" data-home-retry>ลองใหม่</button></div>`;
+    UI.refreshIcons();
+    $('#hub').querySelector('[data-home-retry]').onclick = (e) => { e.currentTarget.disabled = true; location.reload(); };
+    return true;
+  }
+  // the children on the menu page: the same function Student Life's page reads (parent_view, role parent only), asked ONCE when the page
+  // opens, never again by a timer. It belongs to the account + session it was asked in; anything not certain = null = nothing shown
+  async function readKids() {
+    const id = live, lv = (s, b) => (s > b ? 'ดีเยี่ยม' : s >= b ? 'ดีมาก' : s >= b * .8 ? 'ดี' : s >= b * .6 ? 'ควรดูแล' : 'ต้องติดตามใกล้ชิด'), txt = (x) => String(x ?? '').trim();   // words of Student Life's level()
+    try {
+      if (!id || (await ident()) !== id) return null;
+      const v = await within(rpc('parent_view'), 10000);
+      if ((await ident()) !== id || !v || !v.enabled || !Array.isArray(v.students)) return null;
+      return v.students.map((c) => { const base = Number(c.baseScore) || 100, ok = c.score != null && Number.isFinite(Number(c.score));
+        return { id: txt(c.id), first: txt(c.first), name: `${txt(c.prefix)}${txt(c.first)} ${txt(c.last)}`, cls: `ม.${txt(c.grade)}/${txt(c.room)}${c.no ? ' เลขที่ ' + txt(c.no) : ''}`, advisor: txt(c.advisor), term: txt(c.term), base, score: ok ? Number(c.score) : null, level: ok ? lv(Number(c.score), base) : '' }; });
+    } catch (e) { return null; }
+  }
+  const TITLE = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร', teacher: 'ครู' };   // the account's role in Student Life
+  function mountGrid(p, first, css) {
+    me = p; pageGen++;
+    const hub = $('#hub'), box = document.createElement('div');
+    hub.className = 'hub hub-new'; hub.innerHTML = ''; hub.appendChild(box);
+    if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
+    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, kids: p.role === 'parent' ? readKids : null, staff: p.role !== 'parent', total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
+      // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
+      open: (a) => { const d = dept(a.dept); if (!d) return; if (p.role === 'parent' && d.id === 'life') return openStudent(); markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
+      bell: () => (p.role === 'parent' ? openStudent() : tbOpen('bell')), student: openStudent, news: whatsNew, signOut,
+      today: () => { setMark('old'); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
+      admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL })) : null });
+    if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));
+  }
+  // the student page of today, with a way back to the menus. Going back reloads: Student Life's module keeps its own timers and
+  // the children's data in memory, and a reload is the one sure way to end both
+  function openStudent() {
+    if (grid) { grid.unmount(); grid = null; }
+    window.scrollTo(0, 0);
+    $('#hub').className = 'hub'; $('#hub').innerHTML = '<div class="card hub-card"><p class="muted">กำลังเปิดหน้านักเรียน…</p></div>';
+    fromGrid = true; return studentPage();
+  }
+  let fromGrid = false;
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-home]')) location.reload(); });
+
   /* ---- start ---- */
   let current = null, bootGen = 0;
   async function boot() {
@@ -471,24 +606,27 @@
     try {
       const { data: { session }, error: sessionError } = await sb.auth.getSession();
       if (g !== bootGen) return;
+      const id = live = idOf(session);
       // signed out on another department's site while TK Life was closed: stop this device too. Only with "remember me" on: without it the
       // session lives in the tab and is gone after closing the app on purpose, and that person still wants their notifications
-      if (!session) { if (remembers() && !sessionError && navigator.onLine !== false) pushOff(); return signInScreen(); }
+      if (!session) { if (remembers() && !sessionError && navigator.onLine !== false) pushOff(); return signInScreen(outNote()); }
       const { data: p, error } = await within(sb.from('profiles').select('id,name,email,role,app_access').eq('id', session.user.id).maybeSingle(), 15000);
       if (g !== bootGen) return;
+      if (live !== id) return live ? boot() : undefined;   // another account signed in while the profile was on its way
       if (error) throw error;
       if (!p) return signInScreen();
       if (p.role === 'pending') return signInScreen('บัญชีนี้รอผู้ดูแลอนุมัติที่ Student Life', false);
       if (p.role === 'security') return signInScreen('บัญชีจอทีวีป้อมยามใช้หน้านี้ไม่ได้', false);
+      shown = id;
       if (p.role === 'intern') return internScreen();
       current = p; busyTries = 0;
       if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
       $('#hub').className = 'hub';
-      await (p.role === 'parent' ? studentPage() : staffPage(p));
+      if (!(REL.home && await newHome(p, g))) { if (g !== bootGen) return; await (p.role === 'parent' ? studentPage() : staffPage(p)); }
       if (g !== bootGen) return;
       // a tapped notification opened TK Life signed out: follow it once the person is in
       let pend = null; try { pend = JSON.parse(sessionStorage.getItem('tklife-go')); sessionStorage.removeItem('tklife-go'); } catch (x) { /* */ }
-      if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role === 'parent') window.scrollTo(0, 0); else go(pend[0], pend[1]); }
+      if (Array.isArray(pend) && Date.now() - (Number(pend[2]) || 0) < 15 * 60e3) { if (p.role !== 'parent' || grid) go(pend[0], pend[1]); else window.scrollTo(0, 0); }
     } catch (e) { if (g === bootGen) busyScreen(g); }
   }
   // student teachers (Student Life role intern, TK HR's ฝึกประสบการณ์วิชาชีพ; owner, 19 Dec 2026: "น้องใช้ไม่ได้ ใช้ได้แค่ TK-HR"):
@@ -522,13 +660,43 @@
   // sign out: the server may already have ended this session (logout answers 403 and supabase-js then keeps the local copy, owner's recording
   // 13 Dec 2026: the page reloaded still signed in), so the local session is always cleared too
   const TOKEN_KEY = 'sb-' + (SA_CONFIG.supabaseUrl.match(/^https?:\/\/([^.]+)\./) || [])[1] + '-auth-token';  // this project's key only
-  async function signOut() {
-    try { if (window.Push && Push.off) await within(Push.off(), 4000); } catch (e) { /* never block sign-out */ }
-    try { await within(sb.auth.signOut(), 5000); } catch (e) { /* server side may be gone already, or too slow */ }
-    try { await within(sb.auth.signOut({ scope: 'local' }), 3000); } catch (e) { /* */ }
-    for (const st of [localStorage, sessionStorage]) { try { Object.keys(st).filter((k) => k.startsWith(TOKEN_KEY)).forEach((k) => st.removeItem(k)); } catch (e) { /* */ } }
-    location.reload();
+  // RC: the ONE way out for every button (this page, the student page, the menu page). Order: hide everything → remove this device
+  // from notifications while the account still has rights → sign out (same scope as before: supabase-js default) → look whether
+  // this browser really has no session → reload. Another person who signed in meanwhile is never signed out and keeps their token.
+  // Owner's choice before go-live (local / global): TK_LIFE_GO_LIVE_CHECKLIST.md.
+  let leaving = null;
+  const signOut = () => (leaving ||= leave().finally(() => { leaving = null; }));
+  const stored = () => { for (const st of [localStorage, sessionStorage]) { try { const v = st.getItem(TOKEN_KEY); if (v) return idOf(JSON.parse(v)); } catch (e) { /* unreadable */ } } return ''; };
+  async function leave() {
+    const uid = uidOf(shown || live), now = () => ident().catch(() => null);   // null = cannot tell
+    const other = (id) => !!id && !!uid && uidOf(id) !== uid;
+    const anew = () => { location.reload(); return { ok: true }; };
+    clearPage('กำลังออกจากระบบ…');
+    let id = await now();
+    if (other(id)) return anew();
+    let dev = { db: 'none', browser: 'none' }, server = 'ok';
+    if (window.Push && Push.off) { try { dev = await within(Push.off({ db: id !== '' }), 6000); } catch (e) { dev = { db: 'timeout', browser: 'timeout' }; } }
+    id = await now();
+    if (other(id)) return anew();
+    if (id !== '') { try { const r = await within(sb.auth.signOut(), 5000); if (r && r.error) server = 'fail'; } catch (e) { server = 'fail'; } id = await now(); }
+    if (other(id)) return anew();
+    // still here (server unreachable, or it no longer knows the session): this browser's own copy goes, and only this person's
+    if (id !== '') {
+      try { await within(sb.auth.signOut({ scope: 'local' }), 3000); } catch (e) { /* checked below */ }
+      const s = stored();
+      if (other(s)) return anew();
+      for (const st of [localStorage, sessionStorage]) { try { Object.keys(st).filter((k) => k.startsWith(TOKEN_KEY)).forEach((k) => st.removeItem(k)); } catch (e) { /* checked below */ } }
+      if (stored()) {
+        $('#hub').innerHTML = '<div class="card hub-card" role="alert"><p><b>ออกจากระบบไม่สำเร็จ</b></p><p class="muted">ซ่อนข้อมูลแล้ว แต่บัญชียังอยู่ในเบราว์เซอร์นี้ กรุณากดอีกครั้งก่อนลุกจากเครื่อง</p><button type="button" class="btn primary" style="min-height:44px" data-out>ออกจากระบบอีกครั้ง</button></div>';
+        return { ok: false, error: 'บัญชียังอยู่ในเบราว์เซอร์นี้' };
+      }
+    }
+    const said = [server === 'ok' ? '' : 'ออกจากระบบในเครื่องนี้แล้ว แต่ระบบยังไม่ตอบยืนยัน (เครื่องอื่นอาจยังเข้าอยู่)',
+      [dev.db, dev.browser].some((x) => x === 'fail' || x === 'timeout') ? 'ยังยืนยันการปิดแจ้งเตือนของเครื่องนี้ไม่ครบ ถ้ายังมีแจ้งเตือนเข้า ให้ปิดที่การตั้งค่าเบราว์เซอร์' : ''].filter(Boolean).join(' · ');
+    try { if (said) sessionStorage.setItem('tklife-out', said); localStorage.removeItem(HOME_KEY); } catch (e) { /* */ }
+    return anew();
   }
+  const outNote = () => { try { const t = sessionStorage.getItem('tklife-out'); sessionStorage.removeItem('tklife-out'); return t || ''; } catch (e) { return ''; } };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });
   // "came from TK Life" (owner, 15 Dec 2026: a department's bottom-bar หน้าแรก should come back here): one sessionStorage key for this
   // tab (same github.io origin = every department site reads it); each department decides itself to send หน้าแรก to ../TK-Life/
@@ -543,19 +711,33 @@
     const p = current;
     if (!p || p.role === 'parent' || document.hidden || $('#dialog-root').children.length) return;
     if (minAge != null ? Date.now() - countsAt < minAge : Date.now() < countsNext) return;
-    const c = await fetchCounts();
-    if (c && current === p && JSON.stringify(c) !== JSON.stringify(counts)) staffPage(p, c);
+    showCounts(p, await readCounts());
   }
   // staff page only: the student page has Student Life's own refresh timer
   document.addEventListener('visibilitychange', () => refresh());
   setInterval(() => refresh(), 60e3);
-  const pushOff = () => (window.Push && Push.off ? within(Push.off(), 3000).catch(() => {}) : Promise.resolve());
-  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') pushOff().finally(() => location.reload()); });
+  // signed out somewhere else: only the browser side can still be stopped (the row needs a session; push-send drops it later),
+  // and not when the next person is already signed in here
+  const pushOff = async () => { if (!window.Push || !Push.off) return; try { if (await ident()) return; } catch (e) { /* cannot tell: stop */ } await within(Push.off({ db: false }), 3000).catch(() => {}); };
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === 'SIGNED_OUT') { live = ''; if (leaving) return; if (shown) clearPage('ออกจากระบบแล้ว…'); pushOff().finally(() => location.reload()); return; }
+    if (s) seen(idOf(s));   // another tab / department site signed someone in, or a new token of the same session
+  });
+  // the client's own message between tabs can be lost (the tab that signed in may leave its page at once): the browser's storage
+  // event and coming back to this tab look at the session again. Nothing is asked from the server.
+  const recheck = async () => {
+    if (!shown || leaving) return;
+    let id; try { id = await ident(); } catch (e) { return; }   // cannot tell: the next look decides
+    if (id === '' && shown && !leaving) { clearPage('ออกจากระบบแล้ว…'); pushOff().finally(() => location.reload()); }
+  };
+  window.addEventListener('storage', (e) => { if (e.key === TOKEN_KEY || e.key === null) recheck(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); });
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
-    if (current.role === 'parent') { window.scrollTo(0, 0); boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
+    if (current.role === 'parent') { window.scrollTo(0, 0); if (grid) openStudent(); else boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, mountFives, fivesTeam, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
+  if (REL.home && window.TKSupabase) connect();
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');
   if (startGo) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('tklife-go', JSON.stringify([startGo, startTag, Date.now()])); } catch (x) { /* */ } }
   boot();
