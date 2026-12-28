@@ -36,10 +36,12 @@
     import_legacy:['hub_app_import_legacy','p_dept p_items'],hold_confirm:['hub_hold_confirm','p_ids p_note'],dept_save:['hub_dept_save','p'],
     dept_admin:['hub_dept_admin_set','p_dept p_user p_on p_reason'],
     // v1.4.0 drafts: many menus in one request · one confirmation decision
-    bulk:['hub_app_bulk','p_action p_items p_reason'],kill:['hub_rollout_kill',''],topic:['hub_confirm_act','p_id p_rev p_digest p_srev p_key p_action p_reason']};
+    bulk:['hub_app_bulk','p_action p_items p_reason'],kill:['hub_rollout_kill',''],topic:['hub_confirm_act','p_id p_rev p_digest p_srev p_key p_action p_reason'],
+    // v1.5.0 draft: read the department's own file · put the earlier list back · save stale menus again
+    ask:['hub_source_ask','p_dept'],take:['hub_source_take','p_dept'],source_undo:['hub_source_undo','p_dept p_last'],renew:['hub_app_renew','p_items p_reason']};
   const READS={managed:['hub_managed_departments',''],apps:['hub_dept_apps','p_dept'],app:['hub_app_get','p_id'],diff:['hub_source_diff','p_dept'],meta:['hub_source_meta','p_dept'],
     log:['hub_app_log_list','p_dept p_before p_limit p_app'],preview:['hub_preview','p_dept p_group p_id p_settings p_at p_many'],holds:['hub_hold_list','p_dept'],
-    topics:['hub_confirm_list',''],topic_log:['hub_confirm_log_list','p_dept p_before p_topic']};
+    past:['hub_source_past','p_dept'],topics:['hub_confirm_list',''],topic_log:['hub_confirm_log_list','p_dept p_before p_topic']};
   const EPOCH=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // the epoch goes with THIS request only: the builder's own headers are copied first, the client's shared headers are never
   // changed. A client version that offers neither way = no write is sent (null).

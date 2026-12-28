@@ -582,19 +582,33 @@
     if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
     grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, kids: p.role === 'parent' ? readKids : null, staff: p.role !== 'parent', total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
-      open: (a) => { const d = dept(a.dept); if (!d) return; if (p.role === 'parent' && d.id === 'life') return openStudent(); markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
-      bell: () => (p.role === 'parent' ? openStudent() : tbOpen('bell')), student: openStudent, news: whatsNew, signOut,
+      open: (a) => { const d = dept(a.dept); if (!d) return; const part = p.role === 'parent' && /^parent\?open=(\w+)$/.exec(a.route || ''); if (p.role === 'parent' && (d.id === 'life' || part)) return openStudent(part && Object.hasOwn(PARTS, part[1]) && PARTS[part[1]][0] === d.id ? part[1] : null); markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
+      bell: () => (p.role === 'parent' ? openStudent() : tbOpen('bell')), student: () => openStudent(), news: whatsNew, signOut,
       today: () => { setMark('old'); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL })) : null });
     if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));
   }
   // the student page of today, with a way back to the menus. Going back reloads: Student Life's module keeps its own timers and
   // the children's data in memory, and a reload is the one sure way to end both
-  function openStudent() {
+  // part = one service of the student page, from a menu route parent?open=<part>. The page is drawn as always and then the owning
+  // department's OWN button is pressed: a button that is not there (class level or account not allowed) = say so, never a way round.
+  // Contract: Student Life keeps data-pv-leave / score / care / cert / lost; วิชาการ keeps shortcut ids line-<g>-<r>
+  const PARTS = { leave: ['life', '[data-pv-leave]'], score: ['life', '[data-pv-score]'], care: ['life', '[data-pv-care]'], cert: ['life', '[data-pv-cert]'], lost: ['life', '[data-pv-lost]'], line: ['academic', '[data-hub-sc^="line-"]'] };
+  async function openPart(part) {
+    const g = pageGen, hub = $('#hub'), find = () => [...hub.querySelectorAll(PARTS[part][1])];
+    if (!hub.querySelector('.pv-child')) return;   // the page did not load: its own message is on the screen
+    for (let i = 0; part === 'line' && !find().length && i < 20; i++) await new Promise((r) => setTimeout(r, 300));   // this icon arrives after the page
+    if (g !== pageGen || !hub.querySelector('.pv-child')) return;
+    if (part !== 'lost' && hub.querySelectorAll('.pv-child').length > 1) return UI.toast('มีบุตรหลานหลายคน กรุณาแตะที่ชื่อบริการของแต่ละคน', 'info');
+    const b = find()[0]; if (!b) return UI.toast(part === 'line' ? 'ห้องเรียนนี้ยังไม่มีกลุ่ม LINE' : 'บริการนี้ยังไม่เปิดให้ระดับชั้นนี้', 'info');
+    if (part === 'line') { b.scrollIntoView({ block: 'center' }); b.focus(); return UI.toast('แตะไอคอนกลุ่ม LINE เพื่อเปิด', 'info'); }   // an outside address opens only by the person's own tap
+    b.click();
+  }
+  function openStudent(part) {
     if (grid) { grid.unmount(); grid = null; }
     window.scrollTo(0, 0);
     $('#hub').className = 'hub'; $('#hub').innerHTML = '<div class="card hub-card"><p class="muted">กำลังเปิดหน้านักเรียน…</p></div>';
-    fromGrid = true; return studentPage();
+    fromGrid = true; return part ? studentPage().then(() => openPart(part)) : studentPage();
   }
   let fromGrid = false;
   document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-home]')) location.reload(); });
