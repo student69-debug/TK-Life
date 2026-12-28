@@ -32,16 +32,19 @@
   // hub_registry_v130_additions.sql). Anything not listed here cannot be sent. hub_prefs_save (old full list) is left out on purpose.
   const WRITES={draft:['hub_app_draft','p_id p_settings p_reason p_expected p_audience'],publish:['hub_app_publish','p_id p_reason p_expected'],
     unpublish:['hub_app_unpublish','p_id p_reason p_expected'],restore:['hub_app_restore','p_log_id p_reason p_expected'],legacy_confirm:['hub_app_confirm','p_id p_reason p_expected'],
-    suspend:['hub_app_suspend','p_id p_on p_reason p_expected'],sync:['hub_app_sync_snapshot','p_dept p_snapshot p_digest p_channel p_expected p_remove'],
+    suspend:['hub_app_suspend','p_id p_on p_reason p_expected'],sync:['hub_app_sync_snapshot','p_dept p_snapshot p_digest p_channel p_expected p_remove p_reason'],
     import_legacy:['hub_app_import_legacy','p_dept p_items'],hold_confirm:['hub_hold_confirm','p_ids p_note'],dept_save:['hub_dept_save','p'],
     dept_admin:['hub_dept_admin_set','p_dept p_user p_on p_reason'],
     // v1.4.0 drafts: many menus in one request · one confirmation decision
     bulk:['hub_app_bulk','p_action p_items p_reason'],kill:['hub_rollout_kill',''],topic:['hub_confirm_act','p_id p_rev p_digest p_srev p_key p_action p_reason'],
     // v1.5.0 draft: read the department's own file · put the earlier list back · save stale menus again
-    ask:['hub_source_ask','p_dept'],take:['hub_source_take','p_dept'],source_undo:['hub_source_undo','p_dept p_last'],renew:['hub_app_renew','p_items p_reason']};
+    ask:['hub_source_ask','p_dept'],take:['hub_source_take','p_dept'],source_undo:['hub_source_undo','p_dept p_last p_reason'],renew:['hub_app_renew','p_items p_reason'],
+    // v1.6.0 draft (B2): who is responsible for a department
+    delegate:['hub_delegation_set','p_dept p_user p_side p_scopes p_starts p_ends p_reason'],delegate_end:['hub_delegation_end','p_id p_reason'],mode:['hub_dept_mode_set','p_dept p_mode p_reason']};
   const READS={managed:['hub_managed_departments',''],apps:['hub_dept_apps','p_dept'],app:['hub_app_get','p_id'],diff:['hub_source_diff','p_dept'],meta:['hub_source_meta','p_dept'],
     log:['hub_app_log_list','p_dept p_before p_limit p_app'],preview:['hub_preview','p_dept p_group p_id p_settings p_at p_many'],holds:['hub_hold_list','p_dept'],
-    past:['hub_source_past','p_dept'],topics:['hub_confirm_list',''],topic_log:['hub_confirm_log_list','p_dept p_before p_topic']};
+    past:['hub_source_past','p_dept'],topics:['hub_confirm_list',''],topic_log:['hub_confirm_log_list','p_dept p_before p_topic'],
+    summary:['hub_central_summary',''],people:['hub_delegation_list','p_dept'],staff:['hub_staff_find','p_text p_central'],preview_all:['hub_preview_all','p_group p_role']};
   const EPOCH=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // the epoch goes with THIS request only: the builder's own headers are copied first, the client's shared headers are never
   // changed. A client version that offers neither way = no write is sent (null).

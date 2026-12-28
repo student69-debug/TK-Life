@@ -33,6 +33,8 @@
   const key = (a) => a.dept + '.' + a.id, newer = (a, b) => BigInt(a || '0') > BigInt(b || '0');
   const ss = { get: (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this visit only */ } } };
 
+  // departments take turns, each in its own order
+  function robin(list) { const by = ORDER.map((d) => list.filter((a) => a.dept === d).sort((x, y) => (x.sort ?? 9999) - (y.sort ?? 9999) || x.id.localeCompare(y.id))), out = []; for (let i = 0; by.some((l) => i < l.length); i++) for (const l of by) if (i < l.length) out.push(l[i]); return out; }
   function mount(box, host) {
     const TK = host.tk, off = new AbortController(), on = (t, ev, f, o) => t.addEventListener(ev, f, { ...o, signal: off.signal });
     const root = box.attachShadow({ mode: 'open' }), $ = (q) => root.querySelector(q);
@@ -124,7 +126,6 @@
     }
     /* ---- what this account may use: FEATURED + ALL_APPS of the four departments, once per <dept>.<id>, refused ones hidden ---- */
     function apps() { const m = new Map(); for (const a of D?.catalog?.apps || []) if (/^(FEATURED|ALL_APPS)$/.test(a.level) && ORDER.includes(a.dept) && !m.has(key(a)) && !denied.has(key(a))) m.set(key(a), a); return m; }
-    function robin(list) { const by = ORDER.map((d) => list.filter((a) => a.dept === d).sort((x, y) => (x.sort ?? 9999) - (y.sort ?? 9999) || x.id.localeCompare(y.id))), out = []; for (let i = 0; by.some((l) => i < l.length); i++) for (const l of by) if (i < l.length) out.push(l[i]); return out; }
     const access = () => D?.access || {}, canSave = () => access().writes === true && D.me.role !== 'executive';   // looks only: the database checks each save
     const manages = () => !!host.admin && ((access().admin && (access().platform || access().depts?.length)) || (access().confirmation && access().depts?.length));
     const visPins = (m) => stored.pins.filter((k) => m.has(k)).slice(0, PIN_MAX), visRecent = (m, skip) => stored.recent.map((r) => r.a).filter((k) => m.has(k) && !skip.has(k)).slice(0, RECENT_MAX);
@@ -282,5 +283,5 @@
     const r0 = ss.get(RECENT()); if (Array.isArray(r0) && r0.length && canSave()) { ss.set(RECENT(), null); for (const x of r0.reverse()) if (apps().has(x.k)) queue.push({ op: 'recent', k: x.k, t: Number(x.t) || 0 }); if (queue.length) { recompute(); draw(); saveT = setTimeout(flush, 800); } }
     return { setCounts, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = kids = null; queue = []; root.replaceChildren(); } };
   }
-  window.TKGrid = { mount };
+  window.TKGrid = { mount, robin };
 })();
