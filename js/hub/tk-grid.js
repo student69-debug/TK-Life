@@ -126,7 +126,7 @@
       stored = { pins, recent };
     }
     /* ---- what this account may use: FEATURED + ALL_APPS of the four departments, once per <dept>.<id>, refused ones hidden ---- */
-    function apps() { const m = new Map(); for (const a of D?.catalog?.apps || []) if (/^(FEATURED|ALL_APPS)$/.test(a.level) && ORDER.includes(a.dept) && !m.has(key(a)) && !denied.has(key(a))) m.set(key(a), a); return m; }
+    function apps() { const m = new Map(); for (const a of D?.catalog?.apps || []) if (/^(FEATURED|HOME_ONLY|ALL_APPS)$/.test(a.level) && ORDER.includes(a.dept) && !m.has(key(a)) && !denied.has(key(a))) m.set(key(a), a); return m; }
     const access = () => D?.access || {}, canSave = () => access().writes === true && D.me.role !== 'executive';   // looks only: the database checks each save
     const manages = () => !!host.admin && ((access().admin && (access().platform || access().depts?.length)) || (access().confirmation && access().depts?.length));
     const visPins = (m) => stored.pins.filter((k) => m.has(k)).slice(0, PIN_MAX), visRecent = (m, skip) => stored.recent.map((r) => r.a).filter((k) => m.has(k) && !skip.has(k)).slice(0, RECENT_MAX);
@@ -170,7 +170,7 @@
     }
     // one column, top to bottom = reading order: who I am, the student's score and page, search, favourites, menus, last used
     function homeView(m) {
-      const pins = new Set(visPins(m)), rec = visRecent(m, pins), feat = robin([...m.values()].filter((a) => a.level === 'FEATURED')), w = node('div', null, 'home'), N = matchMedia('(min-width:1024px)').matches ? 16 : 12;   // two rows of 8, or of 6 / three of 4
+      const pins = new Set(visPins(m)), rec = visRecent(m, pins), feat = robin([...m.values()].filter((a) => a.level !== 'ALL_APPS')), w = node('div', null, 'home'), N = matchMedia('(min-width:1024px)').matches ? 16 : 12;   // two rows of 8, or of 6 / three of 4
       const put = (c, o) => { c.classList.add('o' + o); w.append(c); };
       put(profile(m), 1); if (!host.staff) put(studentCards(), 6);
       put(finder(), 2); if (pins.size) put(favCard(m), 4);
@@ -180,7 +180,8 @@
       const back = node('div', null, 'more'); back.append(btn('ใช้หน้าเดิม', 'today', 'btn')); w.append(back);   // stays on the page of before until the person chooses again
       return w;
     }
-    function menuView(m) {
+    function menuView(all) {
+      const m = new Map([...all].filter(([, a]) => a.level !== 'HOME_ONLY'));   // first page only: not in this list, still found by search
       const list = robin([...m.values()]).filter((a) => !deptF || a.dept === deptF), fl = node('div', null, 'fl'), w = node('div'); fl.setAttribute('role', 'group'); fl.setAttribute('aria-label', 'กรองตามฝ่าย');
       for (const d of ['', ...ORDER]) { const n = [...m.values()].filter((a) => !d || a.dept === d).length; if (d && !n) continue; const b = btn((d ? DTH[d] : 'ทุกฝ่าย') + ' (' + n + ')', 'dept', d ? 'd-' + d : 'd-all', d); b.setAttribute('aria-pressed', String(deptF === d)); fl.append(b); }
       w.append(node('h1', 'แอปทั้งหมด', 'vt'), fl, card(deptF ? DNAME[deptF] : 'ทุกฝ่าย', list.length + ' เมนู', list.length ? grid(list) : node('p', 'ยังไม่มีเมนู', 'empty')));

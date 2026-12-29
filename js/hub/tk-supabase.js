@@ -42,7 +42,7 @@
     // v1.6.0 draft (B2): who is responsible for a department
     delegate:['hub_delegation_set','p_dept p_user p_side p_scopes p_starts p_ends p_reason'],delegate_end:['hub_delegation_end','p_id p_reason'],mode:['hub_dept_mode_set','p_dept p_mode p_reason'],
     // v1.8.0 draft (one approver): one press on / off · back to a line of the history · requests
-    switch:['hub_app_switch','p_id p_on p_groups p_home p_reason p_expected'],back:['hub_app_back','p_log_id p_reason p_expected'],
+    place:['hub_menu_set','p_items p_reason'],own:['hub_group_confirm','p_id p_groups p_reason p_expected'],switch:['hub_app_switch','p_id p_on p_groups p_home p_reason p_expected'],back:['hub_app_back','p_log_id p_reason p_expected'],
     request:['hub_request_put','p_id p_on p_groups p_reason p_expected'],decide:['hub_request_decide','p_id p_ok p_reason p_expected'],withdraw:['hub_request_withdraw','p_id']};
   const READS={managed:['hub_managed_departments',''],apps:['hub_dept_apps','p_dept'],app:['hub_app_get','p_id'],diff:['hub_source_diff','p_dept'],meta:['hub_source_meta','p_dept'],
     log:['hub_app_log_list','p_dept p_before p_limit p_app'],preview:['hub_preview','p_dept p_group p_id p_settings p_at p_many'],holds:['hub_hold_list','p_dept'],
