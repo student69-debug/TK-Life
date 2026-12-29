@@ -55,3 +55,9 @@ window.HUB_MENUS = [
   ['hr', 'ทะเบียนบุคลากร / รายชื่อบุคลากร', 'people', 'ครู บุคลากร รายชื่อ HR', 'users'],
   ['hr', 'ตั้งสิทธิ์ TK HR', 'admin', 'สิทธิ์ ผู้ดูแล HR', 'shield-check'],
 ];
+
+// names TK Life shows instead of the department's own (owner, 29 Dec 2026). By department + address, so a new file from the department changes neither;
+// words = the old name, still found by search. Address and rights stay the department's. In the central menus the name is set on the management page.
+window.HUB_NAMES = { 'academic/ol': { label: 'กลุ่ม LINE ห้องเรียน', icon: 'line', words: 'TK Online Classroom' } };
+// the LINE bubble, in its own green (not in the lucide set)
+window.HUB_LINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06C755" stroke="none" d="M12 2.2C6.2 2.2 1.5 6 1.5 10.7c0 4.2 3.7 7.7 8.7 8.4 1.3.3.9 1 .6 3-.1.6.4.8 1 .4 3.5-1.9 6.700-4.300 8.700-6.500 1.300-1.500 2-3.200 2-5.300C22.500 6 17.800 2.200 12 2.200z"/><path fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" d="M5.600 8.700v4h2M9.500 8.700v4M11.400 12.700v-4l2.700 4v-4M18.300 8.700h-2.200v4h2.200M16.100 10.700h2"/></svg>';

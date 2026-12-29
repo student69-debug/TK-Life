@@ -26,6 +26,7 @@
     [/user|id-card|shirt/, 'user'], [/wrench|tool|hammer/, 'tool'], [/shield|siren|scan|cigarette/, 'shield'], [/car|truck/, 'car'], [/history|clock|timer/, 'clock'], [/package|box|archive|briefcase/, 'box'], [/heart|hand|stetho/, 'heart'], [/scale/, 'scale'], [/plus/, 'plus'], [/home|house|building/, 'home'], [/search/, 'search']];
   const node = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   function svg(name) {
+    if (name === 'line' && window.HUB_LINE) { const t = document.createElement('template'); t.innerHTML = window.HUB_LINE; return t.content.firstChild; }   // our own fixed text
     const k = P[name] ? name : (KIND.find(([r]) => r.test(name || '')) || [])[1] || 'grid', s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', P[k]); s.append(p); return s;
   }
@@ -198,7 +199,7 @@
       return c;
     }
     function hits(m) {
-      const t = q.trim().toLowerCase(), list = t ? robin([...m.values()]).filter((a) => (a.label + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : robin([...m.values()]), b = node('div', null, 'hits'), more = legacy(m).filter((o) => !t || (o.label + ' ' + (o.words || '') + ' ' + DNAME[o.dept] + ' ' + DTH[o.dept]).toLowerCase().includes(t)); b.id = 'hits';
+      const t = q.trim().toLowerCase(), list = t ? robin([...m.values()]).filter((a) => (a.label + ' ' + (window.HUB_NAMES?.[a.dept + '/' + a.route]?.words || '') + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : robin([...m.values()]), b = node('div', null, 'hits'), more = legacy(m).filter((o) => !t || (o.label + ' ' + (o.words || '') + ' ' + DNAME[o.dept] + ' ' + DTH[o.dept]).toLowerCase().includes(t)); b.id = 'hits';
       if (!list.length && !more.length) b.append(node('p', 'ไม่พบเมนูที่ตรงกับคำค้น', 'empty'));
       for (const a of list) { const r = node('div', null, 'row d-' + a.dept), g = btn(null, 'open', 'go', key(a)), ic = node('span', null, 'ic'), p = stored.pins.includes(key(a)); g.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept]); ic.append(svg(a.icon)); g.append(ic, node('span', a.label, 'lb'), node('small', DTH[a.dept])); r.append(g);
         if (canSave()) { const s = btn(p ? '★' : '☆', 'pin', 'ib', key(a)); s.setAttribute('aria-pressed', String(p)); s.setAttribute('aria-label', (p ? 'เอาออกจากเมนูโปรด ' : 'เพิ่มเป็นเมนูโปรด ') + a.label); r.append(s); } b.append(r); }

@@ -247,6 +247,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['31 ธ.ค. 2569', 'เมนู TK Online Classroom ของฝ่ายวิชาการ เปลี่ยนชื่อที่แสดงเป็น "กลุ่ม LINE ห้องเรียน" · ค้นหาด้วยชื่อเดิมได้'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนู (ผู้อนุมัติหลัก): แก้หลายเมนูพร้อมกัน เลือกตำแหน่งแสดงได้ 4 แบบ · ยืนยันกลุ่มผู้มองเห็นเองได้ทุกเมนู รวมเมนูที่ติด Hold · เตือนเมื่อสิทธิ์จากฝ่ายเปลี่ยน'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนูแบบใหม่ (ผู้ดูแล): สวิตช์เปิด–ปิดรายเมนู เลือกกลุ่มที่เห็น ปุ่มดาวขึ้นหน้าแรก คำขอจากฝ่ายพร้อมตัวเลขแจ้งเตือน และย้อนกลับจากประวัติ'],
     ['29 ธ.ค. 2569', 'หน้าเมนูใหม่: มีทางลัดเดิมของทุกฝ่ายครบ · ปุ่ม "ใช้หน้าเดิม" อยู่ท้ายหน้าแรก และเครื่องนี้จะจำไว้จนกว่าจะกด "ใช้หน้าใหม่"'],
@@ -299,7 +300,8 @@
     const age = k && k.a && typeof k.a === 'object' ? Date.now() - k.t : -1; if (age >= 0 && age < 36e5) { schoolApps = k.a; return appsAsked ||= Promise.resolve(); }
     return appsAsked ||= (async () => within(sb.from('app_settings').select('apps').limit(1).maybeSingle(), 8000))()
     .then(({ data, error }) => { const ok = !error && data && data.apps && typeof data.apps === 'object'; schoolApps = ok ? data.apps : {}; if (ok) ls.set('tklife-apps', JSON.stringify({ t: Date.now(), a: schoolApps })); }, () => { appsAsked = null; }); };
-  const menusOf = (id) => (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable);
+  const named = (m) => { const x = window.HUB_NAMES?.[m[0] + '/' + m[2]]; return x ? [m[0], x.label, m[2], [m[1], x.words, m[3]].filter(Boolean).join(' '), x.icon, ...m.slice(5)] : m; };
+  const menusOf = (id) => (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable).map(named);
   let menusAsked = null;
   // public menu lists (no personal data): kept 6 h on this device, then asked again; always cleaned by cleanMenu
   const MENU_KEY = 'tklife-menus2', MENU_TTL = 6 * 36e5;
@@ -318,7 +320,7 @@
     return `<section class="hub-dsec hub-t-${d.id}"><div class="hub-dsec-h">${d.logo ? `<img src="${esc(d.logo)}" alt="" width="44" height="44" loading="lazy">` : `<span class="hub-ic">${icon(d.ic)}</span>`}
       <span class="grow"><b>${esc(d.name)}</b><span class="muted small">${esc(d.site)}</span></span>${n ? `<span class="hub-count" aria-label="แจ้งเตือนใหม่ ${n}">${n > 99 ? '99+' : n}</span>` : ''}
       <a class="btn ghost hub-enter" href="${esc(d.url)}">เข้าแอป${icon('chevron-right', 'i16')}</a></div>
-      <div class="hub-q">${items.map((m, i) => `<a href="${esc(menuHref(m))}"${i >= SHOW ? ' hidden' : ''}><span class="hub-q-ic">${icon(m[4] || d.ic)}</span><span>${esc(m[1])}</span></a>`).join('')}</div>
+      <div class="hub-q">${items.map((m, i) => `<a href="${esc(menuHref(m))}"${i >= SHOW ? ' hidden' : ''}><span class="hub-q-ic">${m[4] === 'line' ? window.HUB_LINE : icon(m[4] || d.ic)}</span><span>${esc(m[1])}</span></a>`).join('')}</div>
       ${items.length > SHOW ? `<button type="button" class="hub-linkbtn" data-hub-all>ดูทั้งหมด (${items.length})</button>` : ''}</section>`;
   }
   const sections = () => DEPTS.map((d) => section(d, num(counts[d.id]))).join('');
