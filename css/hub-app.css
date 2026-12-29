@@ -151,3 +151,4 @@ slot[name=push]{display:block;max-width:1200px;margin:0 auto;padding:0 16px}
 .tile .ic{position:relative}.tile .cnt{position:absolute;top:-6px;right:-8px;box-shadow:0 0 0 2px var(--card)}
 .jobs .go{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 4px;border:0;background:none;text-align:left;border-radius:14px}.jobs .go:hover{background:var(--soft)}.jobs .go+.go{border-top:1px solid var(--line)}
 .jobs .ic{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#fdecec;color:#c70e14;flex:none}.jobs .lb{flex:1;min-width:0;overflow-wrap:anywhere}.jobs .lb b{display:block}.jobs small{display:block;color:var(--muted);font-size:13px}
+.soon p{margin:0;color:var(--muted);font-size:14px}

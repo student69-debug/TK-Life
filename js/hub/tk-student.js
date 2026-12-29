@@ -183,9 +183,14 @@
     const cycle = () => { tick = later(() => { if (!document.hidden && !drawn && !talking() && age() > FRESH - 5000) read(); ping(); cycle(); }, 240e3 + Math.random() * 60e3); };
     document.addEventListener('visibilitychange', () => { if (!dead && !document.hidden && !drawn && !talking() && age() > FRESH) read(); }, { signal: off.signal });
     current = { dead: () => dead, old: () => { stale = true; }, bundle: (ask) => (B && !stale && age() < FRESH ? Promise.resolve({ data: B, error: null }) : ask().then((r) => { if (!r.error) keep(r.data); return r; })) };
-    read().then((ok) => { if (!ok && !dead) h.changed(); }); later(ping, 20e3); cycle(); h.fives.team().then((x) => { if (!dead && x) { five = true; h.changed(); } }, () => {});
+    // the student's own facts come after the menus: at once on a calm day, at a moment of its own (h.late) in a crowd, asked again politely when the service is busy.
+    // A tap on a service or the bell does not wait for this
+    let soon = true; const settled = () => { if (!soon) return; soon = false; h.changed(); h.fives.team().then((x) => { if (!dead && x) { five = true; h.changed(); } }, () => {}); };
+    const first = (n) => { if (B) return settled(); read().then((ok) => { if (dead) return; if (ok || n >= 9) return settled(); slow = true; h.changed(); later(() => first(n + 1), h.pause(n)); }); };
+    let slow = h.late > 0; if (slow) later(() => first(0), h.late); else first(0);
+    later(ping, 20e3 + (h.late || 0)); cycle();
     return {
-      go, bell, mark, kids: () => kids(B), count: () => items().length, jobs,
+      go, bell, mark, waiting: () => soon && slow && !B, kids: () => kids(B), count: () => items().length, jobs,
       // the menus of the catalog → which are shown, and what comes with them
       use(list) { have = new Set(list.map((a) => window.HUB_PART(a.dept, a.route)).filter(Boolean)); },
       shows: (a) => { const p = window.HUB_PART(a.dept, a.route); return p === undefined || (p !== null && can(p, B)); },

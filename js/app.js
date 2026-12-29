@@ -180,8 +180,8 @@
       if (!f.checkValidity()) { f.reportValidity(); return; }
       if (signing) return UI.toast(BUSY, 'error');
       b.disabled = true; b.textContent = 'กำลังเข้าสู่ระบบ…';
-      try { await hold(studentSignIn(f.sid.value.trim(), f.cid.value.trim().toUpperCase())); ls.set('sa-login-at', String(Date.now())); boot(); }
-      catch (err) { b.disabled = false; b.innerHTML = 'เข้าสู่ระบบ ' + icon('arrow-right', 'i16'); UI.refreshIcons(); UI.toast(err.message, 'error'); }
+      try { await hold(studentSignIn(f.sid.value.trim(), f.cid.value.trim().toUpperCase(), () => { if ($('#si-wait')) return; f.insertAdjacentHTML('beforeend', '<div class="notice warn" id="si-wait" role="status"><span><b>ขณะนี้มีผู้เข้าสู่ระบบพร้อมกันจำนวนมาก</b><br>ระบบจะเข้าให้อัตโนมัติ อาจใช้เวลาหลายนาที กรุณาเปิดหน้านี้ไว้ ไม่ต้องกดซ้ำ</span></div>'); })); ls.set('sa-login-at', String(Date.now())); boot(); }
+      catch (err) { $('#si-wait')?.remove(); b.disabled = false; b.innerHTML = 'เข้าสู่ระบบ ' + icon('arrow-right', 'i16'); UI.refreshIcons(); UI.toast(err.message, 'error'); }
     });
     $('#si-g').addEventListener('click', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
   }
@@ -190,11 +190,14 @@
   const BUSY = 'กำลังเข้าสู่ระบบอยู่ รอสักครู่';
   const hold = (p) => { signing++; Promise.resolve(p).catch(() => {}).finally(() => { signing--; }); return p; };
   // students: the hidden account of Student Life's นักเรียน tab (edge function parent-activate checks student id + national id)
-  async function studentSignIn(studentId, cid) {
+  async function studentSignIn(studentId, cid, onWait) {
     let last;
-    for (let n = 0; n < 3; n++) {
+    // the first sign-in makes an account: about 330 ms of the database, 5,500 of them = 15 minutes of work. Asking again quickly throws away work already done and nobody
+    // gets in (tools/rc/loadmodel.mjs), so in a crowd each person comes back at a moment of their own: within 1, 2, 4, 8, 10 minutes. One quick failure = one quick try
+    for (let n = 0; n < 12; n++) {
+      const t0 = Date.now();
       try {
-        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }), signal: limitSignal(15000) });
+        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }), signal: limitSignal(60000) });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body?.token) {
           ls.set('sa-remember', '1');
@@ -206,7 +209,10 @@
         else if (!res.ok && res.status < 500) throw Object.assign(new Error('รหัสนักเรียนหรือเลขประจำตัวประชาชนไม่ถูกต้อง'), { final: true });
         else last = new Error('ระบบไม่ว่าง ลองอีกครั้ง');
       } catch (e) { if (e.final) throw e; last = last || new Error('เชื่อมต่อไม่ได้ ลองอีกครั้ง'); }
-      if (n < 2) await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
+      if (n === 11) break;
+      const quick = n === 0 && Date.now() - t0 < 8000;
+      if (!quick && onWait) onWait();
+      await new Promise((r) => setTimeout(r, quick ? 1500 + Math.random() * 2500 : 5000 + Math.random() * Math.min(600e3, 60e3 * 2 ** n)));
     }
     throw last;
   }
@@ -247,6 +253,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['31 ธ.ค. 2569', 'ช่วงที่มีผู้ใช้พร้อมกันจำนวนมาก: เมนูขึ้นก่อน คะแนนและงานค้างทยอยตามมา · ระบบเข้าให้อัตโนมัติ ไม่ต้องรีเฟรช'],
 ['31 ธ.ค. 2569', 'หน้าเมนูของนักเรียน: แตะเมนูแล้วเปิดบริการนั้นทันที ปิดแล้วกลับมาหน้าเมนูเดิม · การ์ด "งานที่รอคุณ" และตัวเลขบนกระดิ่ง · สถานะคำขอออก ห้องพยาบาล ปค.03 / ปค.04 เก็บของได้ และกลุ่ม LINE อยู่ในหน้าเมนู'],
     ['31 ธ.ค. 2569', 'เมนู TK Online Classroom ของฝ่ายวิชาการ เปลี่ยนชื่อที่แสดงเป็น "กลุ่ม LINE ห้องเรียน" · ค้นหาด้วยชื่อเดิมได้'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนู (ผู้อนุมัติหลัก): แก้หลายเมนูพร้อมกัน เลือกตำแหน่งแสดงได้ 4 แบบ · ยืนยันกลุ่มผู้มองเห็นเองได้ทุกเมนู รวมเมนูที่ติด Hold · เตือนเมื่อสิทธิ์จากฝ่ายเปลี่ยน'],
@@ -562,9 +569,21 @@
   async function newHome(p, g) {
     const m = homeMark();
     if (m && m.v === 'old' && (m.keep || Date.now() - m.t < CLOSED_TTL)) return false;
-    let css, r = null;
-    try { css = await within(loadNew(), 12000); r = await within(TK.call('data', null, limitSignal(12000)), 13000); } catch (e) { r = null; }
+    let css, r = null, tries = 0, t0;
+    try { css = await within(loadNew(), 12000); } catch (e) { css = null; }
+    // the menus are asked first and alone. Busy (no answer, or 429 / 502–504 / 52x) = wait a little longer each time and ask again: sending everybody to the page of
+    // before would only ask the same database for more. Someone who never had the menu page waits about a minute, then gets their page of before
+    while (css !== null) {
+      t0 = performance.now();
+      try { r = await within(TK.call('data', null, limitSignal(12000)), 13000); } catch (e) { r = null; }
+      if (g !== bootGen) return true;
+      if ((r && !(r.status === 429 || (r.status >= 502 && r.status < 600))) || tries >= (m && m.v === 'new' ? 9 : 6)) break;
+      const go = await waitCard(pause(tries++), !(m && m.v === 'new'));
+      if (g !== bootGen) return true;
+      if (go === 'old') return false;
+    }
     if (g !== bootGen) return true;
+    late = tries || (r && performance.now() - t0 > 1000) ? Math.random() * Math.min(300e3, 30e3 + (performance.now() - t0) * 60 + tries * 30e3) : 0;   // a crowd: the students' own facts follow at different moments
     if (r && r.ok && p.role === 'parent' && !r.j?.catalog?.apps?.length) return false;   // no menu published for students yet: their own page, never an empty one
     if (r && r.ok) { setMark('new'); mountGrid(p, r, css); return true; }
     if (r && (r.status === 401 || r.status === 409)) { switched(); return true; }
@@ -577,6 +596,16 @@
     $('#hub').querySelector('[data-home-retry]').onclick = (e) => { e.currentTarget.disabled = true; location.reload(); };
     return true;
   }
+  let late = 0;
+  // 2, 4, 8 … 30 s, each time somewhere in the upper half: a school that was refused together does not come back together
+  const pause = (n) => Math.min(30e3, 2000 * 2 ** n) * (.5 + Math.random() * .5);
+  // resolves after ms (while the page is looked at), at once when the person presses, 'old' = wants the page of before
+  function waitCard(ms, old) {
+    const hub = $('#hub'); hub.className = 'hub';
+    hub.innerHTML = `<div class="card hub-card" role="status"><p><b>ขณะนี้มีผู้ใช้งานพร้อมกันจำนวนมาก</b></p><p class="muted">กำลังเข้าให้อัตโนมัติ ไม่ต้องรีเฟรชหน้า · ยังอยู่ในระบบ ไม่ต้องเข้าสู่ระบบใหม่</p>${old ? '<button type="button" class="btn ghost" style="min-height:44px" data-wait-old>ใช้หน้าเดิม</button>' : ''}</div>`;
+    return new Promise((done) => { const b = hub.querySelector('[data-wait-old]'); if (b) b.onclick = () => done('old');
+      setTimeout(() => { if (!document.hidden) return done(); document.addEventListener('visibilitychange', () => done(), { once: true }); }, ms); });
+  }
   const TITLE = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร', teacher: 'ครู' };   // the account's role in Student Life
   function mountGrid(p, first, css) {
     me = p; pageGen++;
@@ -584,7 +613,7 @@
     hub.className = 'hub hub-new'; hub.innerHTML = ''; hub.appendChild(box);
     if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
     const id = shown;
-    if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
+    if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, late, pause, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
     grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
@@ -660,10 +689,10 @@
     if (UI.refreshIcons) UI.refreshIcons();
   }
   // signed in but the database did not answer (busy / 53300 / timeout / offline): keep the session (never send people back to the
-  // sign-in form — a second sign-in only adds load), say it in plain Thai, retry by itself 3 times with growing random waits
+  // sign-in form — a second sign-in only adds load), say it in plain Thai, retry by itself with growing random waits
   let busyTries = 0;
   function busyScreen(g) {
-    const wait = busyTries < 3 ? Math.round((15 + Math.random() * 15) * 2 ** busyTries++) : 0;   // 15–30 s, 30–60 s, 60–120 s, then by hand
+    const wait = busyTries < 9 ? Math.max(1, Math.round(pause(busyTries++) / 1000)) : 0;   // 1–2 s, 2–4 s … 15–30 s, nine times, then by hand
     const hub = $('#hub');
     hub.className = 'hub';
     hub.innerHTML = '<div class="card hub-card" role="alert"><p><b>ระบบมีผู้ใช้งานมาก หรือการเชื่อมต่อขัดข้องชั่วคราว</b></p><p class="muted">' +

@@ -160,6 +160,7 @@
         const b = btn(null, 'score', 'score', c.id), ring = node('span', null, 'ring'), t = node('span', null, 'lb'), n = node('span', null, 'num1'); ring.style.setProperty('--p', Math.max(0, Math.min(100, c.score / c.base * 100)) + '%'); ring.append(node('b', String(c.score)));
         n.append(node('b', c.level)); n.append(' · ' + c.score + ' / ' + c.base + ' คะแนน'); t.append(node('small', 'คะแนนความประพฤติ' + (c.term ? ' · ภาคเรียนที่ ' + c.term : '')), n, node('small', (kids.length > 1 ? c.first + ' · ' + c.cls + ' · ' : '') + 'แตะเพื่อดูรายละเอียด')); b.append(ring, t, node('span', '›', 'arr')); w.append(b);
       }
+      if (stu.waiting()) { const h = node('section', null, 'card soon'); h.setAttribute('role', 'status'); h.append(node('p', 'กำลังทยอยโหลดคะแนน งานค้าง และแจ้งเตือน · เมนูใช้ได้ตามปกติ')); w.append(h); }
       const c = node('section', null, 'card stu'), b = btn(null, 'full', 'go'), ic = node('span', null, 'ic'), t = node('span', null, 'lb'); ic.append(svg('user')); t.append(node('b', 'หน้านักเรียนเดิม'), node('small', 'ทางสำรอง · เปิดหน้าเดิมแบบเต็มได้ทุกเมื่อ')); b.append(ic, t, node('span', '›', 'arr')); c.append(b); w.append(c); return w;
     }
     // what waits for the student: stays until it is done
