@@ -48,7 +48,7 @@
     $('.hd .bell').append(svg('bell')); $('.hd .out').prepend(svg('out')); $('.mark').src = host.logo;
 
     /* ---- state of ONE session. Whoever signs in next gets a new mount (js/app.js), so nothing here is ever handed over ---- */
-    let dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
+    let reqN = 0, dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
       links = [], showOld = false,   // shortcuts of the page of today (host.legacy), see legacy()
       kids = null;   // the children of a student / parent account as the student page shows them (host.kids); null = not known: only the way to that page is shown
     // freshness: cv = {ver, perm} on screen. Checked on a view switch / tab return, at most once a minute, longer after failures;
@@ -71,7 +71,7 @@
       const v = j.catalog.ver ?? null;
       if (epoch && j.epoch && j.epoch !== epoch) restarted(j.epoch);
       if (minVer != null && v != null && v < minVer) { if (my > minSeq) old(); throw STALE; }   // older than what was shown: a contradiction = hide; just late = drop
-      S = { id: j.me.id, sid: j.me.sid }; D = j; epoch = j.epoch || epoch; cv = { ver: v, perm: j.catalog.perm ?? null }; minVer = v; minSeq = seq; denied = new Set();
+      S = { id: j.me.id, sid: j.me.sid }; D = j; reqN = j.access?.req || 0; epoch = j.epoch || epoch; cv = { ver: v, perm: j.catalog.perm ?? null }; minVer = v; minSeq = seq; denied = new Set();
       if (newer(j.prefs.rev, base.rev) || base.rev === '0') base = j.prefs;
       state = 'ready'; fails = 0; nextCheck = Date.now() + CHECK_MS; netMsg = ''; recompute();
     }
@@ -109,7 +109,7 @@
         if (!r.ok) throw Error();
         if (j.epoch && epoch && j.epoch !== epoch) { restarted(j.epoch); await reload(); return; }
         if (minVer != null && j.ver != null && j.ver < minVer) { if (r.seq > minSeq) old(); return; }
-        fails = 0; nextCheck = Date.now() + CHECK_MS; if (netMsg) { netMsg = ''; draw(); }
+        fails = 0; nextCheck = Date.now() + CHECK_MS; if (netMsg) { netMsg = ''; draw(); } if ((j.req || 0) !== reqN) { reqN = j.req || 0; if (view === 'me') draw(); else setCounts(); }
         if (!same(j)) { tell({ t: 'ver', ver: j.ver, perm: j.perm }); invalidate(j.ver); await reload(); } else if (newer(j.rev, base.rev) && !sending) await reload();
         if (waiting) { waiting = false; flush(); }
       }).catch((e) => { if (e === STALE) return; fails++; nextCheck = Date.now() + Math.min(CHECK_MS * 2 ** (fails - 1), MAX_WAIT) * (0.8 + Math.random() * 0.4);
@@ -208,7 +208,7 @@
     function meView(m) {
       const w = node('div'), c = card('บัญชีนี้'), a = node('div', null, 'acts');
       for (const [k, v] of [['ชื่อ', D.me.name || host.name], ['กลุ่มผู้ใช้', GROUP[D.catalog.groups?.[0]] || '-'], ['เมนูที่ใช้ได้', m.size + ' เมนู']]) { const r = node('div', null, 'req'); r.append(node('span', k), node('span', v)); c.append(r); }
-      if (manages()) a.append(btn('จัดการเมนูของฝ่าย', 'admin', 'btn pri'));
+      if (manages()) a.append(btn(access().approver ? 'จัดการเมนู' + (reqN ? ' · มีคำขอ ' + reqN : '') : 'จัดการเมนูของฝ่าย', 'admin', 'btn pri'));
       a.append(btn('มีอะไรใหม่', 'news'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); w.append(node('h1', 'ฉัน', 'vt'), c); return w;
     }
     function notice() {
@@ -218,6 +218,7 @@
     function setCounts() {
       const n = host.staff ? host.total() : 0, s = $('[data-count] b'); if (s) s.textContent = String(n);
       for (const b of root.querySelectorAll('.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', 'แจ้งเตือน' + (n ? ' ' + n + ' รายการใหม่' : '')); }
+      const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN) me.append(node('span', reqN > 99 ? '99+' : String(reqN), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
     }
     function draw(focusQ) {
       if (dead) return;
@@ -268,7 +269,7 @@
     async function openAdmin() {
       view = 'admin'; const v = $('#views'); v.replaceChildren(node('p', 'กำลังโหลดหน้าจัดการ…', 'loading'));
       for (const b of root.querySelectorAll('.nav [data-go]')) b.removeAttribute('aria-current');
-      try { const b = node('div'), stop = await host.admin(b, { S, access: access(), epoch: () => epoch, svg, toast, req: null, lost: host.lost, today: host.today, changed: () => { nextCheck = 0; } }); if (dead || view !== 'admin') return stop(); adminOff = stop; v.replaceChildren(b); }
+      try { const b = node('div'), stop = await host.admin(b, { S, access: access(), epoch: () => epoch, svg, toast, req: null, lost: host.lost, today: host.today, changed: () => { nextCheck = 0; }, count: (n) => { reqN = n; setCounts(); } }); if (dead || view !== 'admin') return stop(); adminOff = stop; v.replaceChildren(b); }
       catch (e) { if (!dead) { view = 'me'; draw(); toast('โหลดหน้าจัดการไม่สำเร็จ ลองใหม่อีกครั้ง'); } }
     }
     async function go(v) {

@@ -2,6 +2,7 @@
    A department admin sees and changes only their own department. With B2 (hub_b2_v160.sql) switched on a central admin acts for a department only
    with a live delegation for that work, always with a reason; without B2 the rules of v1.4.1 hold. All of that is decided in the database
    (hub_who / hub_need) on every read and write: this page only shows it and works with a database that has neither v1.5.0 nor B2.
+   v1.8.0 (acc.single): one named approver; the page opens on simple on / off switches, appointed people send requests, the detailed table stays for the rest.
    Saving = draft → preview → publish by hand. Nothing here lifts a Hold without evidence, publishes by itself or answers for a
    department. A write is sent once; when it fails the person looks again and decides (never re-sent). */
 (() => {
@@ -24,9 +25,9 @@
     const canAdmin = rel.admin && acc.admin, canConfirm = rel.confirmation && acc.confirmation && acc.depts.length > 0, canWrite = rel.writes && acc.writes;
     const depts = canAdmin && acc.platform ? Object.keys(DN) : acc.depts;
     // b2: undefined = the database has no B2 · false = installed, switched off · true = delegations decide
-    const b2 = acc.b2 === true, has2 = typeof acc.b2 === 'boolean', many = depts.length > 1;
-    const TABS = [canAdmin && has2 && many && ['all', depts.length + ' ฝ่าย'], canAdmin && ['over', 'ภาพรวมฝ่าย'], canAdmin && ['menu', 'เมนู'], canAdmin && ['hold', 'รอยืนยัน (Hold)'], canConfirm && ['topic', 'ยืนยันข้อมูลฝ่าย'], canAdmin && b2 && ['who', 'ผู้รับผิดชอบ'], canAdmin && ['pre', 'ตัวอย่าง'], canAdmin && has2 && ['preall', 'ตัวอย่างรวม'], ['log', 'ประวัติ']].filter(Boolean);
-    let dead = false, dept = depts.includes(acc.depts[0]) ? acc.depts[0] : depts[0], tab = TABS[0][0], L = null, edits = {}, picked = new Set(), find = '', stF = '', group = 'teacher', busy = false, gen = 0, reason = '', extra = null, opened = new Set(), pv = { group: 'teacher', role: null, size: 'm', view: 'home', draft: true }, sb = null;
+    const b2 = acc.b2 === true, has2 = typeof acc.b2 === 'boolean', many = depts.length > 1, single = acc.single === true, chief = single && acc.approver === true, asks = single ? acc.propose || [] : [];
+    const TABS = canAdmin && single ? [['sw', 'เปิด–ปิดเมนู'], ['req', 'คำขอ'], acc.platform && ['hold', 'ติด Hold'], b2 && ['who', 'ผู้เสนอคำขอ'], ['log', 'ประวัติ'], acc.platform && ['preall', 'ตัวอย่าง'], acc.platform && ['over', 'รับไฟล์ / ปิดฉุกเฉิน'], canConfirm && ['topic', 'ยืนยันข้อมูลฝ่าย'], acc.platform && ['menu', 'ตั้งค่าละเอียด']].filter(Boolean) : [canAdmin && has2 && many && ['all', depts.length + ' ฝ่าย'], canAdmin && ['over', 'ภาพรวมฝ่าย'], canAdmin && ['menu', 'เมนู'], canAdmin && ['hold', 'รอยืนยัน (Hold)'], canConfirm && ['topic', 'ยืนยันข้อมูลฝ่าย'], canAdmin && b2 && ['who', 'ผู้รับผิดชอบ'], canAdmin && ['pre', 'ตัวอย่าง'], canAdmin && has2 && ['preall', 'ตัวอย่างรวม'], ['log', 'ประวัติ']].filter(Boolean);
+    let dead = false, dept = depts.includes(acc.depts[0]) ? acc.depts[0] : depts[0], tab = chief && acc.req ? 'req' : TABS[0][0], L = null, R = null, pn = null, reqN = acc.req || 0, edits = {}, picked = new Set(), find = '', stF = '', group = 'teacher', busy = false, gen = 0, reason = '', extra = null, opened = new Set(), pv = { group: 'teacher', role: null, size: 'm', view: 'home', draft: true }, sb = null;
     const body = E('div', null, 'adm-body'), err = E('p', null, 'err', { role: 'alert', hidden: true }), own = () => acc.depts.includes(dept);
     // who this account is for one kind of work here: 'own' · 'central' (acts for the department, reason needed) · null. From the last read of the department
     const can = (k) => (L && L.can ? L.can[k] : own() ? 'own' : acc.platform && k !== 'sync' ? 'central' : null), mayW = (k) => canWrite && !!can(k);
@@ -57,7 +58,7 @@
     const why2 = (k) => (needReason(k) ? reason.trim() : null);
     const reasonBox = () => { const l = E('label', null, 'fld why'); l.append(E('span', (needReason() || needReason('sync') || needReason('hold') ? 'ทำแทนฝ่าย' + DN[dept] + ' · ' : '') + 'เหตุผล (บังคับ บันทึกในประวัติ)')); const i = E('input', null, 'inp', { 'data-f': 'reason', maxlength: 200 }); i.value = reason; l.append(i); return l; };
     // why this account can only look here
-    const onlyLook = (k) => (!canWrite || can(k) ? null : E('p', acc.platform ? (b2 ? 'ดูได้อย่างเดียว · คุณยังไม่ได้รับมอบหมายงาน "' + WORK[k] + '" ของฝ่ายนี้ ให้ผู้ดูแลกลางอีกคนมอบหมายที่แท็บ ผู้รับผิดชอบ' : 'ดูได้อย่างเดียว · ต้องเป็นผู้ดูแลของฝ่ายนี้') : 'ดูได้อย่างเดียว · ตอนนี้ส่วนกลางบริหารแทน หรือคุณไม่ได้รับมอบหมายงาน "' + WORK[k] + '"', 'note look'));
+    const onlyLook = (k) => (!canWrite || can(k) ? null : E('p', single ? 'ดูได้อย่างเดียว · เปลี่ยนเมนูได้เฉพาะผู้อนุมัติหลัก' : acc.platform ? (b2 ? 'ดูได้อย่างเดียว · คุณยังไม่ได้รับมอบหมายงาน "' + WORK[k] + '" ของฝ่ายนี้ ให้ผู้ดูแลกลางอีกคนมอบหมายที่แท็บ ผู้รับผิดชอบ' : 'ดูได้อย่างเดียว · ต้องเป็นผู้ดูแลของฝ่ายนี้') : 'ดูได้อย่างเดียว · ตอนนี้ส่วนกลางบริหารแทน หรือคุณไม่ได้รับมอบหมายงาน "' + WORK[k] + '"', 'note look'));
 
     const base = (a) => { const { src_fp, ...b } = a.draft || a.pub || { label: a.src_label, icon: a.src_icon, sort: 9999, vis: Object.fromEntries(GR.map((g) => [g, 'DEPARTMENT_ONLY'])) }; return { ...b, route: a.src_route }; };
     const open = (a, g) => { const r = Array.isArray(base(a).roles) ? base(a).roles : a.src_roles; return !r || (aud[g] || []).some((x) => r.includes(x)); };
@@ -69,13 +70,13 @@
     async function apps() { const j = await read('apps', { p_dept: dept }); if (j) { L = j; picked = new Set([...picked].filter((id) => j.apps.some((a) => a.id === id))); } return j; }
     function shell() {
       const h = E('div', null, 'adm-h'), s = E('select', null, 'inp', { 'data-f': 'dept', 'aria-label': 'ฝ่าย' }), t = E('div', null, 'fl', { role: 'tablist', 'aria-label': 'ส่วนของหน้าจัดการ' });
-      for (const d of depts) s.append(E('option', DN[d] + (acc.depts.includes(d) ? '' : ' (ทำแทน)'), null, { value: d })); s.value = dept;
-      h.append(E('h1', 'จัดการเมนู', 'vt'), s); for (const [k, n] of TABS) t.append(B(n, 'tab', 'd-all', { role: 'tab', 'data-k': k, 'aria-pressed': String(k === tab), 'aria-selected': String(k === tab) }));
-      box.replaceChildren(h, t, err, body); const at = t.querySelector('[aria-pressed=true]'); if (at) t.scrollLeft = at.offsetLeft - t.offsetLeft - (t.clientWidth - at.offsetWidth) / 2; if (!canWrite) body.before(E('p', 'ตอนนี้เปิดให้ดูอย่างเดียว ยังไม่เปิดให้บันทึก', 'note'));
+      for (const d of depts) s.append(E('option', DN[d] + (single || acc.depts.includes(d) ? '' : ' (ทำแทน)'), null, { value: d })); s.value = dept;
+      h.append(E('h1', 'จัดการเมนู', 'vt'), s); for (const [k, n] of TABS) t.append(B(k === 'req' && reqN ? n + ' (' + reqN + ')' : n, 'tab', 'd-all', { role: 'tab', 'data-k': k, 'aria-pressed': String(k === tab), 'aria-selected': String(k === tab) }));
+      box.replaceChildren(h, t, err, body); const at = t.querySelector('[aria-pressed=true]'); if (at) t.scrollLeft = at.offsetLeft - t.offsetLeft - (t.clientWidth - at.offsetWidth) / 2; if (single && acc.approver_ok === false) body.before(E('p', 'ระงับการเปลี่ยนเมนูไว้ก่อน เพราะบัญชีผู้อนุมัติหลักใช้งานไม่ได้ · เมนูที่เปิดอยู่ยังใช้ได้ตามเดิม', 'note look')); if (!canWrite) body.before(E('p', 'ตอนนี้เปิดให้ดูอย่างเดียว ยังไม่เปิดให้บันทึก', 'note'));
     }
     async function show() {
       gen++; extra = null; say(''); shell(); body.replaceChildren(E('p', 'กำลังโหลด…', 'loading'));
-      unbar(); const f = { all, over, menu, hold, topic, who, pre, preall, log }[tab]; const kids = await f(); body.replaceChildren(...(kids || [])); lock();
+      unbar(); const f = { sw, req, all, over, menu, hold, topic, who, pre, preall, log }[tab]; const kids = await f(); body.replaceChildren(...(kids || [])); lock();
     }
     const card = (t, side, ...k) => { const c = E('section', null, 'card'), h = E('h2', t); if (side) h.append(typeof side === 'string' ? E('small', side) : side); c.append(h, ...k); return c; };
     const acts = (...k) => { const d = E('div', null, 'acts'); d.append(...k.filter(Boolean)); return d; };
@@ -105,29 +106,111 @@
       return [w, E('p', 'ต้นทางเปลี่ยน = รายการล่าสุดที่ได้รับจากเว็บฝ่ายต่างจากทะเบียน · ต้องตรวจ = ยังไม่เคยตั้งค่า หรือสิทธิ์จากฝ่ายเปลี่ยนหลังบันทึก' + (j.b2 ? '' : ' · ระบบมอบหมายยังปิดอยู่ ใช้กฎเดิม'), 'note')];
     }
 
+    /* ---- v1.8.0 · one line per menu: a switch for the approver, "ask" for appointed people, "suspend" for the other central admin. Nothing is
+       written before the panel under the line is confirmed; the database checks Hold, the source's groups and the revision again ---- */
+    const seen = (a) => (a.state === 'published' && !a.hold && !a.src_missing_at ? GR.filter((g) => open(a, g) && a.pub.vis[g] !== 'DEPARTMENT_ONLY') : []), names = (l) => l.map((g) => GN[g]).join(', ');
+    const star = (a) => { const s = seen(a); return s.length > 0 && s.every((g) => a.pub.vis[g] === 'FEATURED'); }, mayAsk = () => canWrite && asks.includes(dept), waits = (id) => R?.items.find((r) => r.app === id && r.status === 'pending');
+    async function requests() { const j = await read('requests', {}); if (!j) return null; R = j; if (chief) { reqN = j.items.filter((r) => r.status === 'pending').length; o.count?.(reqN); const t = box.querySelector('[data-adm=tab][data-k=req]'); if (t) t.textContent = 'คำขอ' + (reqN ? ' (' + reqN + ')' : ''); } return j; }
+    async function sw() {
+      if (!(await apps())) return null; L.dept = dept; if (!(await requests())) return null;
+      const t = E('div', null, 'tools'), i = E('input', null, 'inp', { type: 'search', 'data-f': 'find', placeholder: 'ค้นหาชื่อเมนู', 'aria-label': 'ค้นหาชื่อเมนู' }), s = E('select', null, 'inp', { 'data-f': 'st', 'aria-label': 'สถานะ' }); i.value = find; if (!/^(on|off|stop|)$/.test(stF)) stF = ''; for (const [k, n] of [['', 'ทุกเมนู'], ['on', 'เปิดอยู่'], ['off', 'ปิดอยู่'], ['stop', 'ติด Hold / ถูกระงับ']]) s.append(E('option', n, null, { value: k })); s.value = stF; t.append(i, s);
+      setTimeout(paintSw); return [E('p', chief ? 'กดสวิตช์เพื่อเปิดหรือปิดเมนู มีผลทันทีหลังยืนยัน · ★ = แสดงบนหน้าแรก' : mayAsk() ? 'คุณเสนอขอเปิดหรือปิดเมนูของฝ่ายนี้ได้ ผู้อนุมัติหลักเป็นผู้ตัดสิน' : acc.platform ? 'ดูได้ทุกฝ่าย · กรณีฉุกเฉินระงับเมนูได้ การเปิดกลับเป็นหน้าที่ของผู้อนุมัติหลัก' : 'ดูได้อย่างเดียว · ต้องได้รับแต่งตั้งจากผู้อนุมัติหลักก่อนจึงเสนอคำขอได้', 'note'), t, E('p', '', 'note', { 'data-sum': '', role: 'status' }), E('div', null, 'swl', { id: 'swl' })];
+    }
+    const later = (a) => { const p = a.pub || {}; return p.ends_at && new Date(p.ends_at) <= new Date() ? 'หมดช่วงวันแสดงแล้ว' : p.starts_at && new Date(p.starts_at) > new Date() ? 'เริ่มแสดง ' + when(p.starts_at) : ''; };
+    function swRow(a) {
+      const n = base(a), see = seen(a), on = see.length > 0, sus = a.state === 'suspended', dead1 = !!locked(a), w = waits(a.id), r = E('div', null, 'swr' + (pn?.id === a.id ? ' up' : ''), { 'data-id': a.id, role: 'group', 'aria-label': n.label }), ic = E('span', null, 'ic d-' + dept), m = E('div', null, 'mn'), side = E('div', null, 'sws'); ic.append(o.svg(n.icon));
+      m.append(E('b', n.label)); if (dead1) m.append(E('span', a.hold && !sus ? 'ติด Hold' : ST[status(a)], 'bdg s-' + status(a)));
+      m.append(E('small', sus ? 'ระงับอยู่ · ' + (a.suspended_reason || '') : a.src_missing_at ? 'เว็บของฝ่ายไม่มีเมนูนี้แล้ว' : a.hold ? a.hold : on ? 'เห็นโดย ' + names(see) + (later(a) ? ' · ' + later(a) : '') : 'ปิดอยู่'));
+      if (w) m.append(E('small', 'มีคำขอ' + (w.want === 'on' ? 'เปิด' : 'ปิด') + 'รอพิจารณา', 'wait'));
+      if (chief) {
+        if (sus) { if (a.prev_state === 'published') side.append(W('ปิดเมนู', 'pn', 'btn', { 'data-k': 'off' })); side.append(W('ยกเลิกระงับ', 'pn', 'btn', { 'data-k': 'unsusp' })); } else {
+          if (on) side.append(W('กลุ่ม', 'pn', 'btn', { 'data-k': 'on', 'aria-label': 'เปลี่ยนกลุ่มที่เห็น ' + n.label })); const st = star(a);
+          if (on) side.append(W(st ? '★' : '☆', 'star', 'ib st', { 'aria-pressed': String(st), 'aria-label': (st ? 'เอาออกจากหน้าแรก ' : 'ขึ้นหน้าแรก ') + n.label, 'data-w': canWrite ? 'on' : 'off' })); side.append(W(null, 'pn', 'swi', { role: 'switch', 'aria-checked': String(on), 'aria-label': (on ? 'เปิดอยู่ ' : 'ปิดอยู่ ') + n.label, 'data-k': on ? 'off' : 'on', 'data-w': canWrite && !dead1 ? 'on' : 'off' })); }
+      } else {
+        side.append(E('span', on ? 'เปิด' : 'ปิด', 'bdg' + (on ? ' s-published' : '')));
+        if (mayAsk() && !dead1 && !w) { if (on) side.append(W('ขอเปลี่ยนกลุ่ม', 'pn', 'btn', { 'data-k': 'on' })); side.append(W(on ? 'ขอปิด' : 'ขอเปิด', 'pn', 'btn', { 'data-k': on ? 'off' : 'on' })); }
+        if (acc.platform && !sus && !a.src_missing_at) side.append(W('ระงับ', 'pn', 'btn dng', { 'data-k': 'susp' }));
+      }
+      r.append(ic, m, side); if (pn?.id === a.id) r.append(panel(a, pn.k)); return r;
+    }
+    const PRESET = { on: ['เปิดใช้งานเมนู', 'ฝ่ายแจ้งขอเปิดใช้งาน'], group: ['ปรับกลุ่มผู้เห็นให้ตรงกับการใช้งาน', 'ฝ่ายแจ้งขอปรับกลุ่ม'], off: ['ปิดเมนูที่ยังไม่พร้อมใช้', 'ฝ่ายแจ้งขอปิด', 'เลิกใช้งานเมนูนี้'] };
+    // the reason is always stored; the approver may take a ready one instead of typing
+    function reasonIn(k) {
+      const w = E('div', null, 'rs'), l = E('label', null, 'fld'), i = E('input', null, 'inp', { 'data-pr': '', maxlength: 200, placeholder: 'อย่างน้อย 5 ตัวอักษร' }), list = chief && PRESET[k]; l.append(E('span', 'เหตุผล (บันทึกในประวัติ)'));
+      if (!list) { l.append(i); w.append(l); return w; } const s = E('select', null, 'inp', { 'data-f': 'preset' }); for (const x of list) s.append(E('option', x, null, { value: x })); s.append(E('option', 'พิมพ์เอง', null, { value: '' })); l.append(s); const q = E('label', null, 'fld', { 'data-other': '', hidden: true }); q.append(E('span', 'พิมพ์เหตุผล'), i); w.append(l, q); return w;
+    }
+    const reasonOf = () => { const s = box.querySelector('.pn [data-f=preset]'), v = (s && s.value) || box.querySelector('.pn [data-pr]').value.trim(); if ([...v].length >= 5) return v; say('ต้องระบุเหตุผลอย่างน้อย 5 ตัวอักษร'); return null; };
+    function panel(a, k) {
+      const p = E('div', null, 'pn'), see = seen(a), n = base(a);
+      if (k === 'on') {
+        const pre = see.length ? see : GR.filter((g) => open(a, g) && n.vis[g] !== 'DEPARTMENT_ONLY'), f = E('div', null, 'scopes', { role: 'group', 'aria-label': 'ใครจะเห็นเมนูนี้' }); p.append(E('b', chief ? 'ใครจะเห็นเมนูนี้' : 'ขอให้ใครเห็นเมนูนี้'), f);
+        for (const g of GR) { const yes = open(a, g), l = E('label', null, 'pick'), i = E('input', null, null, { type: 'checkbox', 'data-g': g, disabled: !yes }); i.checked = yes && pre.includes(g); l.append(i, E('span', GN[g] + (yes ? '' : ' (เว็บฝ่ายไม่อนุญาต)'))); f.append(l); }
+        if (chief) { const l = E('label', null, 'pick'), i = E('input', null, null, { type: 'checkbox', 'data-home': '' }); i.checked = see.length ? star(a) : pre.length > 0 && pre.every((g) => n.vis[g] === 'FEATURED'); l.append(i, E('span', '★ แสดงบนหน้าแรกด้วย')); p.append(l); if (a.draft) p.append(E('p', 'เมนูนี้มีร่างที่ยังไม่เผยแพร่ ชื่อ ไอคอน ลำดับ และวันแสดงจะใช้ตามร่างนั้น' + (a.pub && !sameR(a.pub.roles, a.draft.roles) ? ' · บทบาทที่เห็นจะเปลี่ยนจาก ' + (a.pub.roles ? rn(a.pub.roles) : 'ตามเว็บฝ่าย') + ' เป็น ' + (a.draft.roles ? rn(a.draft.roles) : 'ตามเว็บฝ่าย') : ''), 'note')); }
+      } else p.append(E('b', { off: chief ? 'ปิดเมนูนี้' : 'ขอปิดเมนูนี้', susp: 'ระงับเมนูนี้ทันที', unsusp: 'ยกเลิกการระงับ' }[k]), E('p', { off: a.state === 'suspended' ? 'เมนูจะยังปิดอยู่แม้ยกเลิกการระงับแล้ว การตั้งค่ายังเก็บไว้ เปิดกลับได้' : names(see) + ' จะไม่เห็นเมนูนี้' + (chief ? 'ทันที' : 'เมื่อได้รับอนุมัติ') + ' การตั้งค่ายังเก็บไว้ เปิดกลับได้', susp: 'ใช้เมื่อเมนูมีปัญหาเร่งด่วน ทุกคนจะไม่เห็นเมนูนี้ · เปิดกลับได้โดยผู้อนุมัติหลักเท่านั้น', unsusp: a.prev_state === 'published' ? 'เมนูจะกลับมาแสดงแบบเดิมทันที' : 'เมนูยังปิดอยู่ ต้องกดเปิดเอง' }[k], 'note'));
+      p.append(reasonIn(k === 'on' && see.length ? 'group' : k), acts(W({ on: chief ? (see.length ? 'บันทึกกลุ่ม' : 'เปิดเมนู') : 'ส่งคำขอ', off: chief ? 'ปิดเมนู' : 'ส่งคำขอ', susp: 'ระงับทันที', unsusp: 'ยกเลิกระงับ' }[k], 'pnok', 'btn ' + (k === 'susp' ? 'dng' : 'pri')), B('ยกเลิก', 'pnno'))); return p;
+    }
+    function paintSw() {
+      const l = box.querySelector('#swl'); if (!l || dead || !L) return; const t = find.trim().toLowerCase(), isOn = (a) => seen(a).length > 0;
+      const all = L.apps.filter((a) => (!stF || (stF === 'stop' ? locked(a) : stF === 'on' ? isOn(a) : !isOn(a) && !locked(a))) && (!t || (base(a).label + ' ' + a.app_key).toLowerCase().includes(t))).sort(byOrder); l.replaceChildren(...(all.length ? all.map(swRow) : [E('p', 'ไม่พบเมนู', 'empty')]));
+      box.querySelector('[data-sum]').textContent = 'เปิดอยู่ ' + L.apps.filter(isOn).length + ' จาก ' + L.apps.length + ' เมนู · ติด Hold ' + L.apps.filter((a) => a.hold).length; lock();
+    }
+    const put1 = (a) => { const i = L.apps.findIndex((x) => x.id === a?.id); if (i >= 0) L.apps[i] = a; }, focusRow = (id, s) => box.querySelector(`[data-id="${id}"] ${s}`)?.focus({ preventScroll: true });
+    // refused or unanswered: show what the database has now, keep the message
+    async function again() { const m = err.textContent; pn = null; if (tab === 'sw') { if (await apps()) { L.dept = dept; await requests(); } paintSw(); } else await show(); say(m); }
+    async function req() {
+      const j = await requests(); if (!j) return null; const wait = j.items.filter((r) => r.status === 'pending'), old = j.items.filter((r) => r.status !== 'pending'), out = [], what = (r) => (r.want === 'on' ? 'ขอเปิดให้ ' + names(GR.filter((g) => r.groups.includes(g))) : 'ขอปิด'), D1 = { approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ', withdrawn: 'ถอนคำขอ' };
+      const c = card(chief ? 'รอคุณพิจารณา' : 'รอผู้อนุมัติหลักพิจารณา', wait.length + ' คำขอ');
+      for (const r of wait) {
+        const k = E('div', null, 'rq', { 'data-r': r.id }), ic = E('span', null, 'ic d-' + r.dept), m = E('div', null, 'mn'), warn = []; ic.append(o.svg(r.icon)); m.append(E('b', r.label), E('span', DN[r.dept], 'bdg'), E('small', what(r), 'want'), E('small', 'ตอนนี้: ' + (r.now.length ? 'เห็นโดย ' + names(GR.filter((g) => r.now.includes(g))) : 'ปิดอยู่')), E('small', 'เหตุผล: ' + r.reason), E('small', r.by_name + ' · ' + when(r.at)));
+        if (r.changed) warn.push('เมนูนี้เปลี่ยนหลังส่งคำขอ ตรวจสถานะปัจจุบันก่อนตัดสิน'); if (!r.live) warn.push('ผู้เสนอพ้นจากการแต่งตั้งแล้ว'); if (r.hold) warn.push('เมนูติด Hold แล้ว อนุมัติเปิดไม่ได้'); else if (r.state === 'suspended') warn.push('เมนูถูกระงับอยู่' + (r.want === 'on' ? ' ต้องยกเลิกการระงับก่อนจึงอนุมัติได้' : '')); const cut = (r.groups || []).filter((g) => !r.open.includes(g)); if (cut.length) warn.push('เว็บฝ่ายไม่อนุญาตกลุ่ม ' + names(cut) + ' แล้ว อนุมัติไม่ได้'); if (r.roles) warn.push('บทบาทที่เห็นจะเปลี่ยนตามร่าง: ' + (r.roles.from ? rn(r.roles.from) : 'ตามเว็บฝ่าย') + ' → ' + (r.roles.to ? rn(r.roles.to) : 'ตามเว็บฝ่าย')); if (r.draft && r.want === 'on') warn.push('ชื่อ ลำดับ และวันแสดงจะใช้ตามร่างล่าสุดของเมนู'); for (const x of warn) m.append(E('small', x, 'wait')); k.append(ic, m);
+        if (pn?.r === r.id) { const p = E('div', null, 'pn'), i = E('input', null, 'inp', { 'data-pr': '', maxlength: 200 }), l = E('label', null, 'fld'); l.append(E('span', pn.ok ? 'หมายเหตุ (ไม่บังคับ)' : 'เหตุผลที่ไม่อนุมัติ (บังคับ)'), i); p.append(E('b', pn.ok ? 'อนุมัติ · ' + (r.want === 'on' ? 'เปิดให้ ' + names(GR.filter((g) => r.groups.includes(g))) + ' ทันที' : 'ปิดเมนูทันที') : 'ไม่อนุมัติคำขอนี้'), l, acts(W(pn.ok ? 'ยืนยันอนุมัติ' : 'ยืนยันไม่อนุมัติ', 'rqok', 'btn ' + (pn.ok ? 'pri' : 'dng')), B('ยกเลิก', 'rqno'))); k.append(p); }
+        else if (chief) k.append(acts(W('อนุมัติ', 'rq', 'btn pri', { 'data-k': '1', 'data-w': canWrite && !(r.want === 'on' && (r.hold || cut.length || r.gone || r.state === 'suspended')) ? 'on' : 'off' }), W('ไม่อนุมัติ', 'rq', 'btn', { 'data-k': '0' }))); else if (r.mine) k.append(acts(W('ถอนคำขอ', 'rqout', 'btn', { 'data-w': canWrite && r.live ? 'on' : 'off' })));
+        c.append(k);
+      }
+      if (!wait.length) c.append(E('p', 'ไม่มีคำขอที่รอพิจารณา', 'empty')); out.push(c);
+      if (old.length) { const h = card('พิจารณาแล้ว', 'ล่าสุด ' + old.length + ' รายการ'); for (const r of old) { const x = E('div', null, 'logr'), d = E('div'); d.append(E('b', D1[r.status] + ' · ' + r.label), E('small', DN[r.dept] + ' · ' + what(r) + ' · โดย ' + r.by_name), E('small', (r.decided_name || '-') + ' · ' + when(r.decided_at) + (r.decided_reason ? ' · ' + r.decided_reason : ''))); x.append(d); h.append(x); } out.push(h); }
+      return out;
+    }
+    const swDo = {
+      pn: (b) => { const id = b.closest('[data-id]').dataset.id, k = b.dataset.k; pn = pn?.id === id && pn.k === k ? null : { id, k }; say(''); paintSw(); if (pn) focusRow(id, '.pn input:not([disabled]),.pn select'); else focusRow(id, `[data-adm=pn][data-k=${k}]`); },
+      pnno: () => { const { id, k } = pn; pn = null; say(''); paintSw(); focusRow(id, `[data-adm=pn][data-k=${k}]`); },
+      pnok: async () => {
+        const a = L.apps.find((x) => x.id === pn.id), k = pn.k, y = reasonOf(); if (!y) return; const gr = k === 'on' ? [...box.querySelectorAll('.pn [data-g]:checked')].map((i) => i.dataset.g) : null; if (gr && !gr.length) return say('เลือกอย่างน้อย 1 กลุ่มที่จะเห็นเมนูนี้'); let j;
+        if (k === 'susp' || k === 'unsusp') { j = await write('suspend', { p_id: a.id, p_on: k === 'susp', p_reason: y, p_expected: a.revision }); if (j) { pn = null; await again(); o.toast(k === 'susp' ? 'ระงับแล้ว ผู้ใช้จะไม่เห็นเมนูนี้' : 'ยกเลิกการระงับแล้ว'); return; } return again(); }
+        if (chief) { j = await write('switch', { p_id: a.id, p_on: k === 'on', p_groups: gr, p_home: k === 'on' ? box.querySelector('.pn [data-home]').checked : null, p_reason: y, p_expected: a.revision }); if (!j) return again(); pn = null; put1(j.app); paintSw(); focusRow(a.id, '.swi'); o.toast(k === 'on' ? 'เปิดแล้ว ผู้ใช้จะเห็นภายในประมาณ 4 นาที' : 'ปิดแล้ว ผู้ใช้จะไม่เห็นภายในประมาณ 4 นาที'); return; }
+        j = await write('request', { p_id: a.id, p_on: k === 'on', p_groups: gr, p_reason: y, p_expected: a.revision }); if (!j) return again(); await again(); o.toast('ส่งคำขอแล้ว รอผู้อนุมัติหลักพิจารณา');
+      },
+      star: async (b) => { const a = L.apps.find((x) => x.id === b.closest('[data-id]').dataset.id), up = !star(a); if (a.draft) { pn = { id: a.id, k: 'on' }; paintSw(); box.querySelector('.pn [data-home]').checked = up; focusRow(a.id, '.pn [data-home]'); return; } const j = await write('switch', { p_id: a.id, p_on: true, p_groups: seen(a), p_home: up, p_reason: up ? 'ย้ายขึ้นหน้าแรก' : 'ย้ายออกจากหน้าแรก', p_expected: a.revision }); if (!j) return again(); put1(j.app); paintSw(); focusRow(a.id, '.st'); o.toast(up ? 'ขึ้นหน้าแรกแล้ว' : 'ย้ายไปแอปทั้งหมดแล้ว'); },
+      rq: (b) => { pn = { r: b.closest('[data-r]').dataset.r, ok: b.dataset.k === '1' }; show().then(() => box.querySelector('.pn [data-pr]')?.focus()); }, rqno: () => { pn = null; show(); },
+      rqok: async () => { const r = R.items.find((x) => x.id === pn.r), ok = pn.ok, y = box.querySelector('.pn [data-pr]').value.trim(); if (!ok && [...y].length < 5) return say('ต้องระบุเหตุผลอย่างน้อย 5 ตัวอักษร'); const j = await write('decide', { p_id: r.id, p_ok: ok, p_reason: y || null, p_expected: r.revision }); if (!j) return again(); pn = null; L = null; await show(); o.toast(ok ? 'อนุมัติแล้ว มีผลทันที' : 'บันทึกว่าไม่อนุมัติแล้ว'); },
+      rqout: async (b) => { if (!(await UI.confirm('ถอนคำขอนี้หรือไม่?', { ok: 'ถอนคำขอ', cancel: 'ไม่ถอน' })) || dead) return; const j = await write('withdraw', { p_id: b.closest('[data-r]').dataset.r }); if (!j) return again(); await show(); o.toast('ถอนคำขอแล้ว'); },
+      logback: async (b) => { const a = L.apps.find((x) => x.id === b.dataset.a), y = await ask('ย้อน ' + base(a).label, 'เมนูจะกลับไปเหมือนรายการนั้นทันที', 'ย้อนกลับ'); if (!y || dead) return; const j = await write('back', { p_log_id: Number(b.dataset.k), p_reason: y, p_expected: a.revision }), m = err.textContent; L = null; await show(); if (j) o.toast('ย้อนกลับแล้ว'); else say(m); },
+    };
+
     /* ---- B2 · who is responsible: mode, people, start and end. The database refuses giving a right to oneself ---- */
     let form = null;
-    const canGive = () => canWrite && acc.platform;
+    const canGive = () => canWrite && (single ? chief : acc.platform);
     async function who() {
       const j = await read('people', { p_dept: dept }); if (!j) return null; extra = { j }; const w = canGive() ? 'on' : 'off', out = [];
+      if (single) out.push(E('p', 'คนที่แต่งตั้งไว้เสนอขอเปิด–ปิดเมนูของฝ่าย' + DN[dept] + 'ได้ แต่เปลี่ยนเมนูเองไม่ได้ · ผู้อนุมัติหลักเป็นผู้ตัดสินทุกคำขอ', 'note'));
       const m = card('ใครบริหารเมนูของฝ่าย' + DN[dept], MODE[j.mode][0]); for (const k in MODE) { const l = E('label', null, 'logr'), i = E('input', null, null, { type: 'radio', name: 'mode', value: k }), t = E('div'); i.checked = k === j.mode; i.disabled = !canGive(); t.append(E('b', MODE[k][0]), E('small', MODE[k][1])); l.append(i, t); m.append(l); }
-      if (canGive()) m.append(fld('เหตุผลที่เปลี่ยน (บังคับ)', 'why-mode'), acts(W('ใช้โหมดนี้', 'setmode', 'btn pri', { 'data-w': w }))); out.push(m);
-      const live = j.people.filter((p) => p.state !== 'ended'), old = j.people.filter((p) => p.state === 'ended'), c = card('การมอบหมายที่ใช้อยู่', live.length + ' คน');
-      for (const p of live) { const r = E('div', null, 'logr'), t = E('div'); t.append(E('b', p.name + (p.me ? ' (คุณ)' : '')), E('span', p.state === 'coming' ? 'ยังไม่ถึงวันเริ่ม' : SIDE[p.side], 'bdg' + (p.state === 'live' ? ' s-published' : '')), E('small', p.scopes.map((x) => WORK[x]).join(' · ')), E('small', dayOf(p.starts_at) + ' – ' + (p.ends_at ? dayOf(p.ends_at) : 'ไม่กำหนด')), E('small', 'มอบหมายโดย ' + p.by_name + ' · ' + p.reason)); if (p.closed) t.append(E('small', 'บัญชีนี้ยังเข้าหน้าจัดการไม่ครบทุกส่วน ให้เจ้าของระบบเปิดก่อน')); r.append(t); if (canGive()) r.append(W('เพิกถอน', 'endone', 'lk', { 'data-k': p.id, 'data-w': w })); c.append(r); }
-      if (!live.length) c.append(E('p', 'ยังไม่มีการมอบหมาย', 'empty')); if (j.rule || j.direct.length) c.append(E('p', 'ผู้ดูแลของฝ่ายเอง: ' + [j.rule ? 'ตามกฎของเว็บฝ่าย' : null, ...j.direct].filter(Boolean).join(', '), 'note')); out.push(c);
-      if (canGive()) { form = { side: j.mode === 'DEPARTMENT' ? 'department' : 'central', user: null, name: '' }; const f = card('มอบหมายเพิ่ม'); f.dataset.new = ''; out.push(f); fill(f); }
+      if (canGive()) m.append(fld('เหตุผลที่เปลี่ยน (บังคับ)', 'why-mode'), acts(W('ใช้โหมดนี้', 'setmode', 'btn pri', { 'data-w': w }))); if (!single) out.push(m);
+      const live = j.people.filter((p) => p.state !== 'ended'), old = j.people.filter((p) => p.state === 'ended'), c = card(single ? 'ผู้เสนอคำขอ' : 'การมอบหมายที่ใช้อยู่', live.length + ' คน');
+      for (const p of live) { const r = E('div', null, 'logr'), t = E('div'); t.append(E('b', p.name + (p.me ? ' (คุณ)' : '')), E('span', p.state === 'coming' ? 'ยังไม่ถึงวันเริ่ม' : single ? (p.side === 'central' ? 'ไม่มีผลตอนนี้' : 'เสนอได้') : SIDE[p.side], 'bdg' + (p.state === 'live' && !(single && p.side === 'central') ? ' s-published' : '')), single ? '' : E('small', p.scopes.map((x) => WORK[x]).join(' · ')), E('small', dayOf(p.starts_at) + ' – ' + (p.ends_at ? dayOf(p.ends_at) : 'ไม่กำหนด')), E('small', 'มอบหมายโดย ' + p.by_name + ' · ' + p.reason)); if (p.closed) t.append(E('small', 'บัญชีนี้ยังเข้าหน้าจัดการไม่ครบทุกส่วน ให้เจ้าของระบบเปิดก่อน')); r.append(t); if (canGive()) r.append(W('เพิกถอน', 'endone', 'lk', { 'data-k': p.id, 'data-w': w })); c.append(r); }
+      if (!live.length) c.append(E('p', single ? 'ยังไม่ได้แต่งตั้งใคร' : 'ยังไม่มีการมอบหมาย', 'empty')); if (!single && (j.rule || j.direct.length)) c.append(E('p', 'ผู้ดูแลของฝ่ายเอง: ' + [j.rule ? 'ตามกฎของเว็บฝ่าย' : null, ...j.direct].filter(Boolean).join(', '), 'note')); out.push(c);
+      if (canGive()) { form = { side: single || j.mode === 'DEPARTMENT' ? 'department' : 'central', user: null, name: '' }; const f = card(single ? 'แต่งตั้งผู้เสนอคำขอ' : 'มอบหมายเพิ่ม'); f.dataset.new = ''; out.push(f); fill(f); }
       if (old.length) { const h = card('การมอบหมายที่สิ้นสุดแล้ว', old.length + ' รายการ'); for (const p of old) { const r = E('div', null, 'logr'), t = E('div'); t.append(E('b', p.name), E('small', SIDE[p.side] + ' · ' + dayOf(p.starts_at) + ' – ' + (p.ends_at ? dayOf(p.ends_at) : 'ไม่กำหนด')), E('small', p.ended)); r.append(t); h.append(r); } out.push(h); }
       return out;
     }
     const fld = (t, k, x = {}, tag = 'input') => { const l = E('label', null, 'fld'); l.append(E('span', t), E(tag, null, 'inp', { 'data-n': k, maxlength: 300, ...x })); return l; }, nv = (k) => box.querySelector(`[data-n="${k}"]`)?.value.trim() || '';
     function fill(f) {
       const cen = form.side === 'central', no = cen && extra.j.mode === 'DEPARTMENT', side = E('div', null, 'fl', { role: 'group', 'aria-label': 'ประเภท' }); for (const k in SIDE) side.append(B(k === 'central' ? 'ผู้ดูแลกลาง ทำแทนฝ่าย' : 'บุคลากร เป็นผู้ดูแลของฝ่าย', 'side', 'd-all', { 'data-k': k, 'aria-pressed': String(form.side === k) }));
-      const kids = [side]; if (no) kids.push(E('p', 'ฝ่ายนี้บริหารเองอยู่ เปลี่ยนโหมดเป็น "' + MODE.CENTRAL[0] + '" หรือ "' + MODE.SHARED[0] + '" ก่อนจึงมอบหมายส่วนกลางได้', 'note'));
+      const kids = single ? [] : [side]; if (no) kids.push(E('p', 'ฝ่ายนี้บริหารเองอยู่ เปลี่ยนโหมดเป็น "' + MODE.CENTRAL[0] + '" หรือ "' + MODE.SHARED[0] + '" ก่อนจึงมอบหมายส่วนกลางได้', 'note'));
       else {
         const s = E('div', null, 'tools'), q = E('input', null, 'inp', { 'data-n': 'q', type: 'search', maxlength: 60, placeholder: cen ? 'ชื่อผู้ดูแลกลาง (เว้นว่าง = แสดงทุกคน)' : 'พิมพ์ชื่ออย่างน้อย 2 ตัวอักษร', 'aria-label': 'ค้นหาบุคลากร' }); s.append(q, B('ค้นหา', 'seek'));
         const work = E('div', null, 'scopes', { role: 'group', 'aria-label': 'ขอบเขตงาน' }); for (const k in WORK) { const l = E('label', null, 'pick'), i = E('input', null, null, { type: 'checkbox', 'data-scope': k }); i.checked = k === 'menu'; l.append(i, WORK[k]); work.append(l); }
         const today = toLocal(Date.now()).slice(0, 10), dates = E('div', null, 'two'); dates.append(fld('วันเริ่ม', 'from', { type: 'date', min: today, value: today }), fld(cen ? 'วันสิ้นสุด (บังคับ ไม่เกิน 1 ปี)' : 'วันสิ้นสุด (ไม่บังคับ)', 'to', { type: 'date', min: today }));
-        kids.push(s, E('div', null, 'found', { 'data-found': '' }), E('p', 'ยังไม่ได้เลือกคน', 'note', { 'data-who': '' }), work, dates, fld('เหตุผลหรืออ้างอิงคำสั่ง (บังคับ)', 'why-give'), acts(W('มอบหมาย', 'give', 'btn pri', { 'data-w': 'on' })), E('p', 'มอบหมายให้ตัวเองไม่ได้ · มีผลเฉพาะงานที่ติ๊กของฝ่ายนี้ และหมดเองเมื่อถึงวันสิ้นสุด', 'note'));
+        kids.push(s, E('div', null, 'found', { 'data-found': '' }), E('p', 'ยังไม่ได้เลือกคน', 'note', { 'data-who': '' }), single ? '' : work, dates, fld('เหตุผลหรืออ้างอิงคำสั่ง (บังคับ)', 'why-give'), acts(W(single ? 'แต่งตั้ง' : 'มอบหมาย', 'give', 'btn pri', { 'data-w': 'on' })), E('p', single ? 'เสนอได้เฉพาะเมนูของฝ่ายนี้ และหมดเองเมื่อถึงวันสิ้นสุด · คนที่แต่งตั้งต้องได้รับเปิดหน้าจัดการจากเจ้าของระบบก่อนจึงเข้าใช้ได้' : 'มอบหมายให้ตัวเองไม่ได้ · มีผลเฉพาะงานที่ติ๊กของฝ่ายนี้ และหมดเองเมื่อถึงวันสิ้นสุด', 'note'));
       }
       f.querySelectorAll(':scope>:not(h2)').forEach((x) => x.remove()); f.append(...kids);
     }
@@ -136,9 +219,9 @@
       seek: async () => { const t = nv('q'); if (form.side !== 'central' && [...t].length < 2) return say('พิมพ์ชื่ออย่างน้อย 2 ตัวอักษร'); say(''); const l = await read('staff', { p_text: t, p_central: form.side === 'central' }); if (!l) return; const f = box.querySelector('[data-found]'); f.replaceChildren(...l.map((p) => { const b = B(null, 'choose', 'site', { 'data-k': p.id, 'data-name': p.name }); b.append(E('span', p.name + ' · ' + (RN[p.role] || p.role) + (p.mail ? ' · ' + p.mail : ''), 'lb')); return b; })); if (!l.length) f.append(E('p', form.side === 'central' ? 'ไม่พบผู้ดูแลกลางคนอื่น' : 'ไม่พบบุคลากรชื่อนี้', 'empty')); },
       choose: (b) => { form.user = b.dataset.k; form.name = b.dataset.name; box.querySelector('[data-found]').replaceChildren(); box.querySelector('[data-who]').textContent = 'เลือก: ' + form.name; },
       give: async () => {
-        const sc = [...box.querySelectorAll('[data-scope]:checked')].map((i) => i.dataset.scope), from = nv('from'), to = nv('to'), y = nv('why-give'); if (!form.user) return say('เลือกคนที่จะมอบหมายก่อน'); if (!sc.length) return say('ติ๊กขอบเขตงานอย่างน้อย 1 อย่าง'); if (form.side === 'central' && !to) return say('การมอบหมายส่วนกลางต้องมีวันสิ้นสุด'); if ([...y].length < 5) return say('ต้องระบุเหตุผลอย่างน้อย 5 ตัวอักษร');
-        if (!(await UI.confirm('มอบหมายให้ ' + form.name + '\nฝ่าย' + DN[dept] + ' · ' + sc.map((k) => WORK[k]).join(', ') + '\n' + (to ? 'ถึง ' + dayOf(to + 'T12:00:00+07:00') : 'ไม่กำหนดวันสิ้นสุด'), { title: 'ยืนยันการมอบหมาย', ok: 'มอบหมาย', cancel: 'ยกเลิก' })) || dead) return;
-        if (await write('delegate', { p_dept: dept, p_user: form.user, p_side: form.side, p_scopes: sc, p_starts: from && from > toLocal(Date.now()).slice(0, 10) ? from + 'T00:00:00+07:00' : null, p_ends: to ? to + 'T23:59:59+07:00' : null, p_reason: y })) { L = null; await show(); o.toast('มอบหมายแล้ว'); } },
+        const sc = single ? ['menu'] : [...box.querySelectorAll('[data-scope]:checked')].map((i) => i.dataset.scope), from = nv('from'), to = nv('to'), y = nv('why-give'); if (!form.user) return say('เลือกคนที่จะมอบหมายก่อน'); if (!sc.length) return say('ติ๊กขอบเขตงานอย่างน้อย 1 อย่าง'); if (form.side === 'central' && !to) return say('การมอบหมายส่วนกลางต้องมีวันสิ้นสุด'); if ([...y].length < 5) return say('ต้องระบุเหตุผลอย่างน้อย 5 ตัวอักษร');
+        if (!(await UI.confirm('มอบหมายให้ ' + form.name + '\nฝ่าย' + DN[dept] + ' · ' + (single ? 'เสนอขอเปิด–ปิดเมนู' : sc.map((k) => WORK[k]).join(', ')) + '\n' + (to ? 'ถึง ' + dayOf(to + 'T12:00:00+07:00') : 'ไม่กำหนดวันสิ้นสุด'), { title: single ? 'ยืนยันการแต่งตั้ง' : 'ยืนยันการมอบหมาย', ok: single ? 'แต่งตั้ง' : 'มอบหมาย', cancel: 'ยกเลิก' })) || dead) return;
+        if (await write('delegate', { p_dept: dept, p_user: form.user, p_side: form.side, p_scopes: sc, p_starts: from && from > toLocal(Date.now()).slice(0, 10) ? from + 'T00:00:00+07:00' : null, p_ends: to ? to + 'T23:59:59+07:00' : null, p_reason: y })) { L = null; await show(); o.toast(single ? 'แต่งตั้งแล้ว' : 'มอบหมายแล้ว'); } },
       endone: async (b) => { const p = extra.j.people.find((x) => x.id === b.dataset.k), y = await ask('เพิกถอน ' + p.name, 'มีผลทันที คนนี้จะทำงานของฝ่ายนี้ต่อไม่ได้', 'เพิกถอน'); if (!y || dead) return; if (await write('delegate_end', { p_id: p.id, p_reason: y })) { L = null; await show(); o.toast('เพิกถอนแล้ว มีผลทันที'); } },
       setmode: async () => { const m = box.querySelector('[name=mode]:checked').value, y = nv('why-mode'); if (m === extra.j.mode) return say('เป็นโหมดนี้อยู่แล้ว'); if ([...y].length < 5) return say('ต้องระบุเหตุผลอย่างน้อย 5 ตัวอักษร'); if (!(await UI.confirm(MODE[m][1] + (m === 'DEPARTMENT' ? '\nการมอบหมายส่วนกลางของฝ่ายนี้จะสิ้นสุดทั้งหมด' : m === 'CENTRAL' ? '\nถ้ายังไม่มีผู้ดูแลกลางได้รับมอบหมาย จะไม่มีใครแก้เมนูของฝ่ายนี้ได้' : ''), { title: 'เปลี่ยนเป็น "' + MODE[m][0] + '"', ok: 'เปลี่ยนโหมด', cancel: 'ยกเลิก', tone: 'warn' })) || dead) return; if (await write('mode', { p_dept: dept, p_mode: m, p_reason: y })) { L = null; await show(); o.toast('เปลี่ยนโหมดแล้ว'); } },
     };
@@ -171,7 +254,7 @@
 
     // what the department's own site says now against the registry. Reading and comparing change nothing; accepting is one press by the
     // department's own admin, and new or returning menus still wait to be published
-    const RN = { teacher: 'ครู', admin: 'ผู้ดูแลระบบ', grade_head: 'หัวหน้าระดับ', executive: 'ผู้บริหาร', parent: 'นักเรียน / ผู้ปกครอง', inspector: 'สารวัตร', intern: 'ฝึกประสบการณ์', security: 'รปภ.', counselor: 'แนะแนว' }, rn = (l) => (l ? l.map((r) => RN[r] || r).join(', ') || '-' : 'ไม่ได้ระบุ');
+    const RN = { teacher: 'ครู', admin: 'ผู้ดูแลระบบ', grade_head: 'หัวหน้าระดับ', executive: 'ผู้บริหาร', parent: 'นักเรียน / ผู้ปกครอง', inspector: 'สารวัตร', intern: 'ฝึกประสบการณ์', security: 'รปภ.', counselor: 'แนะแนว' }, rn = (l) => (l ? l.map((r) => RN[r] || r).join(', ') || '-' : 'ไม่ได้ระบุ'), sameR = (x, y) => JSON.stringify(x || null) === JSON.stringify(y || null);
     function changes(a, i) {
       const out = [], f = (t, x, y) => { if ((x ?? '') !== (y ?? '')) out.push(t + ': ' + (x || '-') + ' → ' + (y || '-')); }, x = a.src_roles, y = i.roles || null;
       f('ชื่อ', a.src_label, i.label); f('ไอคอน', a.src_icon, i.icon); f('เส้นทาง', '#/' + a.src_route, '#/' + i.route); f('สวิตช์แอป', a.src_app, i.app); f('คำค้น', a.src_words, (i.words || '').slice(0, 200)); if (a.src_missing_at) out.push('กลับมาอีกครั้ง ต้องเผยแพร่ใหม่');
@@ -277,7 +360,7 @@
       const n = base(a), c = card(n.label, dept + '.' + a.app_key), F = (t, k, v, x) => { const l = E('label', null, 'fld'), i = E('input', null, 'inp', { 'data-o': k, ...x }); i.value = v ?? ''; i.disabled = !!locked(a) || !mayW('menu'); l.append(E('span', t), i); return l; };
       c.append(E('p', (a.state === 'published' ? 'กำลังแสดงกับผู้ใช้' : 'ไม่แสดงกับผู้ใช้') + ' · ' + ST[status(a)] + (a.hold ? ' · ' + a.hold : '') + ' · เส้นทาง #/' + a.src_route + ' (แก้ที่เว็บของฝ่าย)', 'note'), F('ชื่อที่แสดง (ไม่เกิน 40 ตัวอักษร)', 'label', n.label, { maxlength: 40 }), F('ชื่อไอคอน (lucide)', 'icon', n.icon, { maxlength: 40 }), F('เริ่มแสดง (ไม่บังคับ)', 'starts_at', toLocal(n.starts_at), { type: 'datetime-local' }), F('สิ้นสุด (ไม่บังคับ)', 'ends_at', toLocal(n.ends_at), { type: 'datetime-local' }));
       c.append(onlyLook('menu') || ''); if (needReason() || (acc.platform && canWrite)) c.append(reasonBox());
-      const w = (x) => (mayW('menu') && x ? 'on' : 'off'); c.append(acts(B('กลับ', 'back'), W('บันทึกร่าง', 'osave', 'btn pri', { 'data-w': w(!locked(a)) }), W('หยุดแสดง', 'ostop', 'btn', { 'data-w': w(a.state === 'published') }), acc.platform && W(a.state === 'suspended' ? 'ยกเลิกระงับ' : 'ระงับเมนูนี้', 'osusp', 'btn dng')));
+      const w = (x) => (mayW('menu') && x ? 'on' : 'off'); c.append(acts(B('กลับ', 'back'), W('บันทึกร่าง', 'osave', 'btn pri', { 'data-w': w(!locked(a)) }), W('หยุดแสดง', 'ostop', 'btn', { 'data-w': w(a.state === 'published') }), acc.platform && W(a.state === 'suspended' ? 'ยกเลิกระงับ' : 'ระงับเมนูนี้', 'osusp', 'btn dng', { 'data-w': canWrite && !(single && !chief && a.state === 'suspended') ? 'on' : 'off' })));
       const h = card('ประวัติของเมนูนี้', 'คืนค่า = ใส่กลับเป็นร่าง ยังไม่เผยแพร่'); for (const x of lg) h.append(line(x, ['publish', 'draft'].includes(x.action) && x.new && !locked(a) && can('menu') ? W('คืนค่านี้', 'restore', 'lk', { 'data-k': String(x.id) }) : null)); if (!lg.length) h.append(E('p', 'ยังไม่มีประวัติ', 'empty')); return [c, h];
     }
     const KIND = { mode: (v) => 'เปลี่ยนโหมด: ' + MODE[v.mode][0], source: (v) => (v.step === 'undo' ? 'เตรียมรายการชุดก่อนหน้า' : 'อ่านไฟล์จากเว็บฝ่าย') + ' (' + v.count + ' เมนู)', delegation: (v) => (v.on ? 'มอบหมาย ' : 'สิ้นสุดการมอบหมาย ') + v.name + ' (' + SIDE[v.side] + (v.on ? ' · ' + v.scopes.map((k) => WORK[k]).join(', ') + (v.ends_at ? ' · ถึง ' + dayOf(v.ends_at) : '') : '') + ')' };
@@ -313,14 +396,14 @@
       return [fl, E('p', 'ตัวอย่างของฝ่าย' + DN[dept] + ' ตามร่างล่าสุดและที่กำลังแก้ไข (ยังไม่เผยแพร่) · ผู้ใช้จริงอาจเห็นน้อยกว่านี้ตามสิทธิ์รายคน · เมนูที่รอยืนยันไม่แสดง', 'note'), card('หน้าแรก', j.home.length + ' เมนู', G(j.home)), card('แอปทั้งหมด', j.apps.length + ' เมนู', G(j.apps))];
     }
     async function log(before) {
-      const out = []; if (canAdmin) { if (!L || L.dept !== dept) { if (!(await apps())) return null; L.dept = dept; } const l = await read('log', { p_dept: dept, p_limit: 50, ...(before ? { p_before: before } : {}) }); if (!l) return null; const nm = new Map(L.apps.map((a) => [a.id, a.src_label])), c = card('ประวัติเมนู'); for (const x of l) c.append(line({ ...x, label: nm.get(x.app_id) })); if (!l.length) c.append(E('p', 'ไม่มีรายการ', 'empty')); if (l.length === 50) c.append(acts(B('ก่อนหน้านี้', 'older', 'btn', { 'data-k': String(l[49].id) }))); out.push(c); }
+      const out = []; if (canAdmin) { if (!L || L.dept !== dept) { if (!(await apps())) return null; L.dept = dept; } const l = await read('log', { p_dept: dept, p_limit: 50, ...(before ? { p_before: before } : {}) }); if (!l) return null; const nm = new Map(L.apps.map((a) => [a.id, a.src_label])), c = card('ประวัติเมนู'); const now = new Map(); if (chief && !before) for (const x of l) if (/^(publish|unpublish)$/.test(x.action) && !now.has(x.app_id)) now.set(x.app_id, x.id); if (chief) c.append(E('p', 'ย้อนไปสถานะนี้ = เมนูกลับไปเปิดหรือปิดแบบรายการนั้นทันที โดยยังตรวจ Hold และสิทธิ์จากฝ่ายเหมือนเดิม', 'note')); for (const x of l) c.append(line({ ...x, label: nm.get(x.app_id) }, chief && /^(publish|unpublish)$/.test(x.action) && now.get(x.app_id) !== x.id && nm.has(x.app_id) ? W('ย้อนไปสถานะนี้', 'logback', 'lk', { 'data-k': String(x.id), 'data-a': x.app_id }) : null)); if (!l.length) c.append(E('p', 'ไม่มีรายการ', 'empty')); if (l.length === 50) c.append(acts(B('ก่อนหน้านี้', 'older', 'btn', { 'data-k': String(l[49].id) }))); out.push(c); }
       if (canConfirm && own()) { const l = await read('topic_log', { p_dept: dept }); if (!l) return null; const c = card('ประวัติการยืนยันข้อมูลฝ่าย'); for (const x of l) c.append(line({ ...x, label: x.topic })); if (!l.length) c.append(E('p', 'ไม่มีรายการ', 'empty')); out.push(c); } return out;
     }
 
-    const press = (b) => { for (const x of b.parentNode.children) x.setAttribute('aria-pressed', String(x === b)); }, pick = (d) => { dept = d; L = null; edits = {}; picked.clear(); opened.clear(); reason = ''; stF = ''; };
+    const press = (b) => { for (const x of b.parentNode.children) x.setAttribute('aria-pressed', String(x === b)); }, pick = (d) => { dept = d; L = null; pn = null; edits = {}; picked.clear(); opened.clear(); reason = ''; stF = ''; };
     const leave = async () => !nEdit() || (await UI.confirm('มีการแก้ไขที่ยังไม่บันทึก ' + nEdit() + ' เมนู ทิ้งการแก้ไขหรือไม่?', { ok: 'ทิ้งการแก้ไข', cancel: 'อยู่ต่อ', tone: 'warn' }));
     const DO = {
-      tab: (b) => { tab = b.dataset.k; show(); }, mv: (b) => move(L.apps.find((a) => a.id === b.closest('[data-id]').dataset.id), Number(b.dataset.k), `[data-adm=mv][data-k="${b.dataset.k}"]`),
+      tab: (b) => { tab = b.dataset.k; pn = null; show(); }, ...swDo, mv: (b) => move(L.apps.find((a) => a.id === b.closest('[data-id]').dataset.id), Number(b.dataset.k), `[data-adm=mv][data-k="${b.dataset.k}"]`),
       exp: (b) => { const id = b.closest('[data-id]').dataset.id, on = !opened.has(id); on ? opened.add(id) : opened.delete(id); b.closest('.mrow').classList.toggle('up', on); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? '▴' : '▾'; },
       godept: async (b) => { if (b.dataset.d !== dept) { if (!(await leave())) return; pick(b.dataset.d); } tab = b.dataset.k; stF = b.dataset.s || ''; show(); }, ...whoDo,
       pvg: (b) => { pv.group = b.dataset.k; pv.role = null; show(); }, pvr: (b) => { pv.role = b.dataset.k; show(); }, pvs: (b) => { pv.size = b.dataset.k; press(b); frame(); }, pvv: (b) => { pv.view = b.dataset.k; press(b); frame(); }, pvd: (b) => { pv.draft = b.dataset.k === '1'; press(b); frame(); }, st: (b) => { stF = b.dataset.k; tab = 'menu'; show(); }, grp: (b) => { group = b.dataset.k; show(); }, save, publish, renew, ask: askFile,
@@ -338,10 +421,11 @@
       kill: async () => { if (!(await UI.confirm('หยุดหน้าเมนูใหม่ของทั้งโรงเรียน ทุกคนจะกลับไปใช้หน้าเดิม และเปิดกลับจากหน้านี้ไม่ได้', { title: 'หยุดหน้าเมนูใหม่', ok: 'หยุดทันที', cancel: 'ยกเลิก', tone: 'danger' })) || dead) return; if (await write('kill', {})) o.today(); },
     };
     box.addEventListener('click', (e) => { const b = e.target.closest('[data-adm]'); if (b && !b.disabled && !busy) DO[b.dataset.adm](b); }, { signal: off.signal });
-    box.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f === 'find') { find = e.target.value; paint(true); } else if (f === 'reason') reason = e.target.value; }, { signal: off.signal });
+    box.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f === 'find') { find = e.target.value; tab === 'sw' ? paintSw() : paint(true); } else if (f === 'reason') reason = e.target.value; }, { signal: off.signal });
     box.addEventListener('change', async (e) => {
       const i = e.target, f = i.dataset.f, id = i.closest('[data-id]')?.dataset.id, a = L?.apps.find((x) => x.id === id);
-      if (f === 'dept') { const d = i.value; if (await leave()) { pick(d); if (tab === 'all' || tab === 'preall') tab = 'over'; show(); } else i.value = dept; } else if (f === 'st') { stF = e.target.value; paint(true); }
+      if (f === 'dept') { const d = i.value; if (await leave()) { pick(d); if (tab === 'all' || tab === 'preall') tab = 'over'; show(); } else i.value = dept; } else if (f === 'st') { stF = e.target.value; tab === 'sw' ? paintSw() : paint(true); }
+      else if (f === 'preset') box.querySelector('[data-other]').hidden = i.value !== '';
       else if (f === 'pick') { e.target.checked ? picked.add(id) : picked.delete(id); paint(); }
       else if (a && (f === 'sort' || GR.includes(f))) { if (f === 'sort') { const n = Math.floor(Number(e.target.value)); if (!(n >= 0 && n <= 9999) || e.target.value === '') { e.target.value = now(a).sort ?? 9999; return say('ลำดับต้องเป็น 0–9999'); } edit(a, f, n); } else edit(a, f, e.target.value); e.target.closest('.mrow').classList.toggle('ed', !!edits[a.id]); paint(); }
     }, { signal: off.signal });
