@@ -45,7 +45,7 @@
   function clearPage(text) {
     pageGen++; bootGen++; current = null; shown = ''; me = null; counts = {}; countWarning = '';
     countsReq = null; countsAt = countsNext = countsFails = 0; acKeep = acSc = null;
-    if (grid) { grid.unmount(); grid = null; }
+    dropStudent(); if (grid) { grid.unmount(); grid = null; }
     const d = $('#dialog-root'), hub = $('#hub');
     if (d) d.innerHTML = '';
     document.querySelectorAll('.cf-scrim').forEach((x) => x.remove());
@@ -247,6 +247,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+['31 ธ.ค. 2569', 'หน้าเมนูของนักเรียน: แตะเมนูแล้วเปิดบริการนั้นทันที ปิดแล้วกลับมาหน้าเมนูเดิม · การ์ด "งานที่รอคุณ" และตัวเลขบนกระดิ่ง · สถานะคำขอออก ห้องพยาบาล ปค.03 / ปค.04 เก็บของได้ และกลุ่ม LINE อยู่ในหน้าเมนู'],
     ['31 ธ.ค. 2569', 'เมนู TK Online Classroom ของฝ่ายวิชาการ เปลี่ยนชื่อที่แสดงเป็น "กลุ่ม LINE ห้องเรียน" · ค้นหาด้วยชื่อเดิมได้'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนู (ผู้อนุมัติหลัก): แก้หลายเมนูพร้อมกัน เลือกตำแหน่งแสดงได้ 4 แบบ · ยืนยันกลุ่มผู้มองเห็นเองได้ทุกเมนู รวมเมนูที่ติด Hold · เตือนเมื่อสิทธิ์จากฝ่ายเปลี่ยน'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนูแบบใหม่ (ผู้ดูแล): สวิตช์เปิด–ปิดรายเมนู เลือกกลุ่มที่เห็น ปุ่มดาวขึ้นหน้าแรก คำขอจากฝ่ายพร้อมตัวเลขแจ้งเตือน และย้อนกลับจากประวัติ'],
@@ -555,7 +556,7 @@
   const connect = () => { window.TK ||= TKSupabase(sb, { counts: hubCounts, leave: signOut, writes: REL.writes }); };
   const addCss = (href) => fetch(href).then((r) => { if (!r.ok) throw new Error('css'); return r.text(); });   // for the page's own shadow root
   let newFiles = null;
-  const loadNew = () => (newFiles ||= Promise.all([window.TKSupabase || loadScript('js/hub/tk-supabase.js' + stamp), window.TKGrid || loadScript('js/hub/tk-grid.js' + stamp), addCss('css/hub-app.css' + stamp)])
+  const loadNew = () => (newFiles ||= Promise.all([window.TKSupabase || loadScript('js/hub/tk-supabase.js' + stamp), window.TKGrid || loadScript('js/hub/tk-grid.js' + stamp), addCss('css/hub-app.css' + stamp), current?.role !== 'parent' || window.TKStudent || loadScript('js/hub/tk-student.js' + stamp)])
     .then(([, , css]) => { connect(); return css; }).catch((e) => { newFiles = null; throw e; }));
   // true = this account's page was drawn here (menu page, or a card that says what is wrong) · false = the page of today
   async function newHome(p, g) {
@@ -576,54 +577,40 @@
     $('#hub').querySelector('[data-home-retry]').onclick = (e) => { e.currentTarget.disabled = true; location.reload(); };
     return true;
   }
-  // the children on the menu page: the same function Student Life's page reads (parent_view, role parent only), asked ONCE when the page
-  // opens, never again by a timer. It belongs to the account + session it was asked in; anything not certain = null = nothing shown
-  async function readKids() {
-    const id = live, lv = (s, b) => (s > b ? 'ดีเยี่ยม' : s >= b ? 'ดีมาก' : s >= b * .8 ? 'ดี' : s >= b * .6 ? 'ควรดูแล' : 'ต้องติดตามใกล้ชิด'), txt = (x) => String(x ?? '').trim();   // words of Student Life's level()
-    try {
-      if (!id || (await ident()) !== id) return null;
-      const v = await within(rpc('parent_view'), 10000);
-      if ((await ident()) !== id || !v || !v.enabled || !Array.isArray(v.students)) return null;
-      return v.students.map((c) => { const base = Number(c.baseScore) || 100, ok = c.score != null && Number.isFinite(Number(c.score));
-        return { id: txt(c.id), first: txt(c.first), name: `${txt(c.prefix)}${txt(c.first)} ${txt(c.last)}`, cls: `ม.${txt(c.grade)}/${txt(c.room)}${c.no ? ' เลขที่ ' + txt(c.no) : ''}`, advisor: txt(c.advisor), term: txt(c.term), base, score: ok ? Number(c.score) : null, level: ok ? lv(Number(c.score), base) : '' }; });
-    } catch (e) { return null; }
-  }
   const TITLE = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร', teacher: 'ครู' };   // the account's role in Student Life
   function mountGrid(p, first, css) {
     me = p; pageGen++;
     const hub = $('#hub'), box = document.createElement('div');
     hub.className = 'hub hub-new'; hub.innerHTML = ''; hub.appendChild(box);
     if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
-    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, kids: p.role === 'parent' ? readKids : null, staff: p.role !== 'parent', total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
+    const id = shown;
+    if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
+    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
-      open: (a) => { const d = dept(a.dept); if (!d) return; const part = p.role === 'parent' && /^parent\?open=(\w+)$/.exec(a.route || ''); if (p.role === 'parent' && (d.id === 'life' || part)) return openStudent(part && Object.hasOwn(PARTS, part[1]) && PARTS[part[1]][0] === d.id ? part[1] : null); markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
-      bell: () => (p.role === 'parent' ? openStudent() : tbOpen('bell')), student: () => openStudent(), news: whatsNew, signOut,
-      legacy: p.role === 'parent' ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
+      open: (a) => { const d = dept(a.dept); if (!d) return; if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
+      bell: () => (stu ? stu.bell() : tbOpen('bell')), full: () => openStudent(), news: whatsNew, signOut,
+      legacy: stu ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
       today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL })) : null });
     if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));
   }
   // the student page of today, with a way back to the menus. Going back reloads: Student Life's module keeps its own timers and
   // the children's data in memory, and a reload is the one sure way to end both
-  // part = one service of the student page, from a menu route parent?open=<part>. The page is drawn as always and then the owning
-  // department's OWN button is pressed: a button that is not there (class level or account not allowed) = say so, never a way round.
-  // Contract: Student Life keeps data-pv-leave / score / care / cert / lost; วิชาการ keeps shortcut ids line-<g>-<r>
-  const PARTS = { leave: ['life', '[data-pv-leave]'], score: ['life', '[data-pv-score]'], care: ['life', '[data-pv-care]'], cert: ['life', '[data-pv-cert]'], lost: ['life', '[data-pv-lost]'], line: ['academic', '[data-hub-sc^="line-"]'] };
-  async function openPart(part) {
-    const g = pageGen, hub = $('#hub'), find = () => [...hub.querySelectorAll(PARTS[part][1])];
-    if (!hub.querySelector('.pv-child')) return;   // the page did not load: its own message is on the screen
-    for (let i = 0; part === 'line' && !find().length && i < 20; i++) await new Promise((r) => setTimeout(r, 300));   // this icon arrives after the page
-    if (g !== pageGen || !hub.querySelector('.pv-child')) return;
-    if (part !== 'lost' && hub.querySelectorAll('.pv-child').length > 1) return UI.toast('มีบุตรหลานหลายคน กรุณาแตะที่ชื่อบริการของแต่ละคน', 'info');
-    const b = find()[0]; if (!b) return UI.toast(part === 'line' ? 'ห้องเรียนนี้ยังไม่มีกลุ่ม LINE' : 'บริการนี้ยังไม่เปิดให้ระดับชั้นนี้', 'info');
-    if (part === 'line') { b.scrollIntoView({ block: 'center' }); b.focus(); return UI.toast('แตะไอคอนกลุ่ม LINE เพื่อเปิด', 'info'); }   // an outside address opens only by the person's own tap
-    b.click();
-  }
-  function openStudent(part) {
+  function openStudent() {
+    dropStudent();
     if (grid) { grid.unmount(); grid = null; }
     window.scrollTo(0, 0);
     $('#hub').className = 'hub'; $('#hub').innerHTML = '<div class="card hub-card"><p class="muted">กำลังเปิดหน้านักเรียน…</p></div>';
-    fromGrid = true; return part ? studentPage().then(() => openPart(part)) : studentPage();
+    fromGrid = true; return studentPage();
+  }
+  // role parent: every service opens over the menu page (js/hub/tk-student.js); the page of before stays as the way back when something fails
+  let stu = null;
+  const dropStudent = () => { if (stu) { stu.stop(); stu = null; } };
+  // the 5S team (TK ONE SERVICES): asked once in 6 hours on this device, only yes / no is kept
+  async function fivesYes() {
+    const u = uidOf(shown); let k = null; try { k = JSON.parse(ls.get('tklife-5s')); } catch (e) { /* */ }
+    if (k && k.u === u && Date.now() - k.t < 6 * 36e5) return k.v === true;
+    const v = fivesTeam(await within(rpc('fs_me'), 10000)); if (u && u === uidOf(shown)) ls.set('tklife-5s', JSON.stringify({ u, v, t: Date.now() })); return v;
   }
   let fromGrid = false;
   document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-home]')) location.reload(); });
@@ -722,7 +709,7 @@
     }
     const said = [server === 'ok' ? '' : 'ออกจากระบบในเครื่องนี้แล้ว แต่ระบบยังไม่ตอบยืนยัน (เครื่องอื่นอาจยังเข้าอยู่)',
       [dev.db, dev.browser].some((x) => x === 'fail' || x === 'timeout') ? 'ยังยืนยันการปิดแจ้งเตือนของเครื่องนี้ไม่ครบ ถ้ายังมีแจ้งเตือนเข้า ให้ปิดที่การตั้งค่าเบราว์เซอร์' : ''].filter(Boolean).join(' · ');
-    try { if (said) sessionStorage.setItem('tklife-out', said); localStorage.removeItem(HOME_KEY); } catch (e) { /* */ }
+    try { if (said) sessionStorage.setItem('tklife-out', said); localStorage.removeItem(HOME_KEY); localStorage.removeItem('tklife-5s'); } catch (e) { /* */ }
     return anew();
   }
   const outNote = () => { try { const t = sessionStorage.getItem('tklife-out'); sessionStorage.removeItem('tklife-out'); return t || ''; } catch (e) { return ''; } };
@@ -764,7 +751,7 @@
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
-    if (current.role === 'parent') { window.scrollTo(0, 0); if (grid) openStudent(); else boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
+    if (current.role === 'parent') { window.scrollTo(0, 0); if (stu) stu.bell(); else boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, mountFives, fivesTeam, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   if (REL.home && window.TKSupabase) connect();
   const sp = new URLSearchParams(location.search), startGo = sp.get('go'), startTag = sp.get('tag');

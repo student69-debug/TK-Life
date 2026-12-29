@@ -159,6 +159,7 @@
       m.append(E('small', sus ? 'ระงับอยู่ · ' + (a.suspended_reason || '') : a.src_missing_at ? 'เว็บของฝ่ายไม่มีเมนูนี้แล้ว' : held(a) ? a.hold : canBulk() ? later(a) : on ? 'เห็นโดย ' + names(see) + (later(a) ? ' · ' + later(a) : '') : 'ปิดอยู่')); if (canBulk() && canEdit(a)) for (const g of GR) m.append(E('small', GN[g] + ' · ' + POS[cur(a, g)], cur(a, g) === NONE ? 'pos no' : 'pos'));
       if (a.state === 'published' && !a.src_missing_at && a.pub.route !== a.src_route) m.append(E('small', 'เว็บของฝ่ายเปลี่ยนเส้นทาง เมนูถูกซ่อนไว้ ตรวจแล้วเปิดใหม่', 'wait'));
       const rv = review(a), bd = beyond(a); if (rv.length) m.append(E('small', 'สิทธิ์หรือสถานะจากฝ่ายเปลี่ยน · ซ่อนจาก ' + rn(wait(a)) + ' ไว้ก่อน' + (chief ? ' ตรวจแล้วกด "ยืนยันกลุ่ม" หรือ "กลุ่ม"' : ' รอผู้อนุมัติหลักตรวจ'), 'wait')); if (bd.length) m.append(E('small', 'เปิดตามคำยืนยันของผู้อนุมัติ: ' + names(bd) + ' · ต้นทางไม่ได้ระบุสิทธิ์นี้', 'own'));
+      if (dept === 'life' && window.HUB_PART && window.HUB_PART(dept, n.route ?? a.src_route) === null) m.append(E('small', 'ใช้ได้เฉพาะฝั่งครู · หน้านักเรียนไม่มีบริการนี้ ถึงเปิดให้นักเรียนก็จะไม่แสดง'));
       if (w) m.append(E('small', 'มีคำขอ' + (w.want === 'on' ? 'เปิด' : 'ปิด') + 'รอพิจารณา', 'wait'));
       if (chief) {
         if (sus) { if (a.prev_state === 'published') side.append(W('ปิดเมนู', 'pn', 'btn', { 'data-k': 'off' })); side.append(W('ยกเลิกระงับ', 'pn', 'btn', { 'data-k': 'unsusp' })); } else {

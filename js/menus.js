@@ -61,3 +61,11 @@ window.HUB_MENUS = [
 window.HUB_NAMES = { 'academic/ol': { label: 'กลุ่ม LINE ห้องเรียน', icon: 'line', words: 'TK Online Classroom' } };
 // the LINE bubble, in its own green (not in the lucide set)
 window.HUB_LINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06C755" stroke="none" d="M12 2.2C6.2 2.2 1.5 6 1.5 10.7c0 4.2 3.7 7.7 8.7 8.4 1.3.3.9 1 .6 3-.1.6.4.8 1 .4 3.5-1.9 6.700-4.300 8.700-6.500 1.300-1.500 2-3.200 2-5.300C22.500 6 17.800 2.200 12 2.200z"/><path fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" d="M5.600 8.700v4h2M9.500 8.700v4M11.400 12.700v-4l2.700 4v-4M18.300 8.700h-2.200v4h2.200M16.100 10.700h2"/></svg>';
+
+// which service of the student page a menu is for a student / parent account. By department + address. A menu of กิจการนักเรียน that is not here has
+// nothing for students (its page is for the staff side only): it is never shown to them, and the management page says so. undefined = the department's own page
+window.HUB_PARTS = { 'life/apps/leave': 'leave', 'life/apps/behavior': 'score', 'life/apps/behavior?tab=inquiry': 'inq', 'life/apps/behavior?tab=pk04': 'pk04', 'life/apps/care': 'care', 'life/apps/care?tab=visit': 'pin',
+  'life/apps/nurse': 'nurse', 'life/apps/lost': 'lost', 'life/apps/cert': 'cert', 'life/apps/poll': 'poll', 'life/parent': 'page', 'academic/ol': 'line', 'academic/news': 'acad', 'academic/mx': 'mx' };
+window.HUB_PART = (dept, route) => { const r = route || '', o = /^parent\?open=(leave|score|care|cert|lost|line)$/.exec(r), at = (k) => (Object.hasOwn(window.HUB_PARTS, k) ? window.HUB_PARTS[k] : null);
+  if (o) return (o[1] === 'line') === (dept === 'academic') ? o[1] : null;
+  return at(dept + '/' + r) || (dept === 'life' ? at('life/' + r.split('?')[0]) : undefined); };

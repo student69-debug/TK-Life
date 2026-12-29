@@ -50,8 +50,9 @@
 
     /* ---- state of ONE session. Whoever signs in next gets a new mount (js/app.js), so nothing here is ever handed over ---- */
     let reqN = 0, dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
-      links = [], showOld = false,   // shortcuts of the page of today (host.legacy), see legacy()
-      kids = null;   // the children of a student / parent account as the student page shows them (host.kids); null = not known: only the way to that page is shown
+      links = [], showOld = false;   // shortcuts of the page of today (host.legacy), see legacy()
+    const stu = host.stu || null;   // a student / parent account: what each menu opens, what comes with it, the bell (js/hub/tk-student.js)
+    const kidsNow = () => stu?.kids() || null;   // null = not known: only the way to the student page is shown
     // freshness: cv = {ver, perm} on screen. Checked on a view switch / tab return, at most once a minute, longer after failures;
     // nothing while hidden or offline, no polling. minVer = newest version known; catGen makes earlier reads useless
     let cv = null, nextCheck = 0, fails = 0, checking = null, flight = null, catGen = 0, minVer = null, minSeq = 0, seq = 0, epoch = null, denied = new Set(), want = false;
@@ -127,19 +128,21 @@
       stored = { pins, recent };
     }
     /* ---- what this account may use: FEATURED + ALL_APPS of the four departments, once per <dept>.<id>, refused ones hidden ---- */
-    function apps() { const m = new Map(); for (const a of D?.catalog?.apps || []) if (/^(FEATURED|HOME_ONLY|ALL_APPS)$/.test(a.level) && ORDER.includes(a.dept) && !m.has(key(a)) && !denied.has(key(a))) m.set(key(a), a); return m; }
+    function apps() { const m = new Map(); for (const a of D?.catalog?.apps || []) if (/^(FEATURED|HOME_ONLY|ALL_APPS)$/.test(a.level) && ORDER.includes(a.dept) && !m.has(key(a)) && !denied.has(key(a))) m.set(key(a), a); if (stu) { stu.use([...m.values()]); for (const [k, a] of m) if (!stu.shows(a)) m.delete(k); } return m; }
+    // a student's menu and the services that come with it, side by side
+    const withMore = (l) => (stu ? l.flatMap((a) => [a, ...stu.more(a).map((x) => ({ ...a, ...x }))]) : l), kOf = (a) => key(a) + (a.part ? '~' + a.part : '');
     const access = () => D?.access || {}, canSave = () => access().writes === true && D.me.role !== 'executive';   // looks only: the database checks each save
     const manages = () => !!host.admin && ((access().admin && (access().platform || access().depts?.length)) || (access().confirmation && access().depts?.length));
     const visPins = (m) => stored.pins.filter((k) => m.has(k)).slice(0, PIN_MAX), visRecent = (m, skip) => stored.recent.map((r) => r.a).filter((k) => m.has(k) && !skip.has(k)).slice(0, RECENT_MAX);
 
     /* ---- drawing ---- */
-    function tile(a) { const b = btn(null, 'open', 'tile d-' + a.dept, key(a)), ic = node('span', null, 'ic'); b.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept]); b.title = a.label + ' · ' + DNAME[a.dept]; ic.append(svg(a.icon)); b.append(ic, node('span', a.label, 'lb'), node('span', DTH[a.dept], 'dp')); return b; }
+    function tile(a) { const b = btn(null, a.part === 'fives' ? 'fives' : 'open', 'tile d-' + a.dept, kOf(a)), n = stu ? stu.badge(a.part || stu.part(a)) : 0, ic = node('span', null, 'ic'); b.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept] + (n ? ' · ' + n + ' รายการใหม่' : '')); b.title = a.label + ' · ' + DNAME[a.dept]; ic.append(svg(a.icon)); if (n) ic.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.append(ic, node('span', a.label, 'lb'), node('span', DTH[a.dept], 'dp')); return b; }
     const grid = (l, wide) => { const g = node('div', null, wide ? 'grid wide' : 'grid'); g.append(...l.map(tile)); return g; };
     function card(title, side, ...kids) { const c = node('section', null, 'card'), h = node('h2', title); if (side) h.append(typeof side === 'string' ? node('small', side) : side); c.append(h, ...kids); return c; }
     const TH = (o) => new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', ...o }).format(new Date());
     const bare = (n) => n.replace(/^(นางสาว|นาย|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง)\s*/, '').trim();
     function profile(m) {
-      const kid = kids && kids.length === 1 ? kids[0] : null, nm = kid ? kid.name : D.me.name || host.name, pf = node('section', null, 'pf'), av = node('div', bare(nm || '').charAt(0) || '?', 'av'), tx = node('div', null, 'tx'), chips = node('div', null, 'chips');
+      const kids = kidsNow(), kid = kids && kids.length === 1 ? kids[0] : null, nm = kid ? kid.name : D.me.name || host.name, pf = node('section', null, 'pf'), av = node('div', bare(nm || '').charAt(0) || '?', 'av'), tx = node('div', null, 'tx'), chips = node('div', null, 'chips');
       pf.setAttribute('aria-label', 'ข้อมูลของฉัน'); av.setAttribute('aria-hidden', 'true');
       if (!kid) tx.append(node('div', TH({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), 'ln'));
       tx.append(node('div', nm, 'nm'));
@@ -152,12 +155,18 @@
     }
     // behaviour score of each child (the numbers and words of the student page) and the way to that page, which always stays
     function studentCards() {
-      const w = node('div', null, 'kids');
+      const w = node('div', null, 'kids'), kids = kidsNow();
       for (const c of kids || []) if (c.score != null) {
-        const b = btn(null, 'student', 'score'), ring = node('span', null, 'ring'), t = node('span', null, 'lb'), n = node('span', null, 'num1'); ring.style.setProperty('--p', Math.max(0, Math.min(100, c.score / c.base * 100)) + '%'); ring.append(node('b', String(c.score)));
+        const b = btn(null, 'score', 'score', c.id), ring = node('span', null, 'ring'), t = node('span', null, 'lb'), n = node('span', null, 'num1'); ring.style.setProperty('--p', Math.max(0, Math.min(100, c.score / c.base * 100)) + '%'); ring.append(node('b', String(c.score)));
         n.append(node('b', c.level)); n.append(' · ' + c.score + ' / ' + c.base + ' คะแนน'); t.append(node('small', 'คะแนนความประพฤติ' + (c.term ? ' · ภาคเรียนที่ ' + c.term : '')), n, node('small', (kids.length > 1 ? c.first + ' · ' + c.cls + ' · ' : '') + 'แตะเพื่อดูรายละเอียด')); b.append(ring, t, node('span', '›', 'arr')); w.append(b);
       }
-      const c = node('section', null, 'card stu'), b = btn(null, 'student', 'go'), ic = node('span', null, 'ic'), t = node('span', null, 'lb'); ic.append(svg('user')); t.append(node('b', 'หน้านักเรียน'), node('small', 'ขออนุญาตออก · คะแนน · ของหาย · ข่าววิชาการ · LINE ห้องเรียน')); b.append(ic, t, node('span', '›', 'arr')); c.append(b); w.append(c); return w;
+      const c = node('section', null, 'card stu'), b = btn(null, 'full', 'go'), ic = node('span', null, 'ic'), t = node('span', null, 'lb'); ic.append(svg('user')); t.append(node('b', 'หน้านักเรียนเดิม'), node('small', 'ทางสำรอง · เปิดหน้าเดิมแบบเต็มได้ทุกเมื่อ')); b.append(ic, t, node('span', '›', 'arr')); c.append(b); w.append(c); return w;
+    }
+    // what waits for the student: stays until it is done
+    function jobsCard() {
+      const l = stu.jobs(); if (!l.length) return null; const g = node('div', null, 'jobs');
+      l.forEach((x, i) => { const b = btn(null, 'job', 'go', i), ic = node('span', null, 'ic'), t = node('span', null, 'lb'); ic.append(svg('bell')); t.append(node('b', x.text)); if (x.sub) t.append(node('small', x.sub)); b.append(ic, t, node('span', '›', 'arr')); g.append(b); });
+      return card('งานที่รอคุณ', l.length + ' รายการ', g);
     }
     function finder() { const f = node('label', null, 'finder'), i = node('input'); f.append(svg('search')); i.type = 'search'; i.id = 'q'; i.placeholder = 'ค้นหาเมนูทุกฝ่าย เช่น ปฏิทิน, ลา, ซ่อม'; i.value = q; i.maxLength = 60; i.setAttribute('aria-label', 'ค้นหาเมนูทุกฝ่าย'); i.autocomplete = 'off'; f.append(i); return f; }
     function favCard(m) {
@@ -171,9 +180,9 @@
     }
     // one column, top to bottom = reading order: who I am, the student's score and page, search, favourites, menus, last used
     function homeView(m) {
-      const pins = new Set(visPins(m)), rec = visRecent(m, pins), feat = robin([...m.values()].filter((a) => a.level !== 'ALL_APPS')), w = node('div', null, 'home'), N = matchMedia('(min-width:1024px)').matches ? 16 : 12;   // two rows of 8, or of 6 / three of 4
+      const pins = new Set(visPins(m)), rec = visRecent(m, pins), feat = [...withMore(robin([...m.values()].filter((a) => a.level !== 'ALL_APPS'))), ...(stu ? stu.extra() : [])], w = node('div', null, 'home'), N = stu ? 24 : matchMedia('(min-width:1024px)').matches ? 16 : 12;   // a student sees every service at once · staff: two rows of 8, or of 6 / three of 4
       const put = (c, o) => { c.classList.add('o' + o); w.append(c); };
-      put(profile(m), 1); if (!host.staff) put(studentCards(), 6);
+      put(profile(m), 1); if (stu) { const j = jobsCard(); if (j) put(j, 6); put(studentCards(), 6); }
       put(finder(), 2); if (pins.size) put(favCard(m), 4);
       const all = btn('ดูทั้งหมด ›', 'all', 'lk'), fc = card('เมนูของฉัน', all, feat.length ? grid(showAll ? feat : feat.slice(0, N)) : node('p', 'ยังไม่มีเมนูที่ฝ่ายต่าง ๆ เผยแพร่ไว้ที่หน้าแรกสำหรับบัญชีนี้', 'empty'));
       if (feat.length > N) { const d = node('div', null, 'more'), b = btn(showAll ? 'แสดงน้อยลง' : 'แสดงเพิ่มเติม (' + (feat.length - N) + ')', 'more'); b.setAttribute('aria-expanded', String(showAll)); d.append(b); fc.append(d); }
@@ -183,8 +192,8 @@
     }
     function menuView(all) {
       const m = new Map([...all].filter(([, a]) => a.level !== 'HOME_ONLY'));   // first page only: not in this list, still found by search
-      const list = robin([...m.values()]).filter((a) => !deptF || a.dept === deptF), fl = node('div', null, 'fl'), w = node('div'); fl.setAttribute('role', 'group'); fl.setAttribute('aria-label', 'กรองตามฝ่าย');
-      for (const d of ['', ...ORDER]) { const n = [...m.values()].filter((a) => !d || a.dept === d).length; if (d && !n) continue; const b = btn((d ? DTH[d] : 'ทุกฝ่าย') + ' (' + n + ')', 'dept', d ? 'd-' + d : 'd-all', d); b.setAttribute('aria-pressed', String(deptF === d)); fl.append(b); }
+      const every = [...withMore(robin([...m.values()])), ...(stu ? stu.extra() : [])], list = every.filter((a) => !deptF || a.dept === deptF), fl = node('div', null, 'fl'), w = node('div'); fl.setAttribute('role', 'group'); fl.setAttribute('aria-label', 'กรองตามฝ่าย');
+      for (const d of ['', ...ORDER]) { const n = every.filter((a) => !d || a.dept === d).length; if (d && !n) continue; const b = btn((d ? DTH[d] : 'ทุกฝ่าย') + ' (' + n + ')', 'dept', d ? 'd-' + d : 'd-all', d); b.setAttribute('aria-pressed', String(deptF === d)); fl.append(b); }
       w.append(node('h1', 'แอปทั้งหมด', 'vt'), fl, card(deptF ? DNAME[deptF] : 'ทุกฝ่าย', list.length + ' เมนู', list.length ? grid(list) : node('p', 'ยังไม่มีเมนู', 'empty')));
       if (host.staff) { const g = node('div', null, 'sites'); for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; const n = host.count(d.id); b.append(i, node('span', d.name + ' · ' + d.site, 'lb')); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); } w.append(card('เข้าเว็บของฝ่าย', null, g)); }
       return w;
@@ -199,10 +208,10 @@
       return c;
     }
     function hits(m) {
-      const t = q.trim().toLowerCase(), list = t ? robin([...m.values()]).filter((a) => (a.label + ' ' + (window.HUB_NAMES?.[a.dept + '/' + a.route]?.words || '') + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : robin([...m.values()]), b = node('div', null, 'hits'), more = legacy(m).filter((o) => !t || (o.label + ' ' + (o.words || '') + ' ' + DNAME[o.dept] + ' ' + DTH[o.dept]).toLowerCase().includes(t)); b.id = 'hits';
+      const t = q.trim().toLowerCase(), list = t ? withMore(robin([...m.values()])).filter((a) => (a.label + ' ' + (a.words || '') + ' ' + (window.HUB_NAMES?.[a.dept + '/' + a.route]?.words || '') + ' ' + DNAME[a.dept] + ' ' + DTH[a.dept] + ' ' + a.route).toLowerCase().includes(t)) : withMore(robin([...m.values()])), b = node('div', null, 'hits'), more = legacy(m).filter((o) => !t || (o.label + ' ' + (o.words || '') + ' ' + DNAME[o.dept] + ' ' + DTH[o.dept]).toLowerCase().includes(t)); b.id = 'hits';
       if (!list.length && !more.length) b.append(node('p', 'ไม่พบเมนูที่ตรงกับคำค้น', 'empty'));
-      for (const a of list) { const r = node('div', null, 'row d-' + a.dept), g = btn(null, 'open', 'go', key(a)), ic = node('span', null, 'ic'), p = stored.pins.includes(key(a)); g.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept]); ic.append(svg(a.icon)); g.append(ic, node('span', a.label, 'lb'), node('small', DTH[a.dept])); r.append(g);
-        if (canSave()) { const s = btn(p ? '★' : '☆', 'pin', 'ib', key(a)); s.setAttribute('aria-pressed', String(p)); s.setAttribute('aria-label', (p ? 'เอาออกจากเมนูโปรด ' : 'เพิ่มเป็นเมนูโปรด ') + a.label); r.append(s); } b.append(r); }
+      for (const a of list) { const r = node('div', null, 'row d-' + a.dept), g = btn(null, 'open', 'go', kOf(a)), ic = node('span', null, 'ic'), p = stored.pins.includes(key(a)); g.setAttribute('aria-label', a.label + ' · ' + DNAME[a.dept]); ic.append(svg(a.icon)); g.append(ic, node('span', a.label, 'lb'), node('small', DTH[a.dept])); r.append(g);
+        if (canSave() && !a.part) { const s = btn(p ? '★' : '☆', 'pin', 'ib', key(a)); s.setAttribute('aria-pressed', String(p)); s.setAttribute('aria-label', (p ? 'เอาออกจากเมนูโปรด ' : 'เพิ่มเป็นเมนูโปรด ') + a.label); r.append(s); } b.append(r); }
       for (const o of more) { const r = node('div', null, 'row d-' + o.dept), g = btn(null, 'oldopen', 'go', String(links.indexOf(o))), ic = node('span', null, 'ic'); g.setAttribute('aria-label', o.label + ' · ' + DNAME[o.dept]); ic.append(svg(o.icon)); g.append(ic, node('span', o.label, 'lb'), node('small', DTH[o.dept])); r.append(g); b.append(r); }
       return b;
     }
@@ -218,7 +227,7 @@
       c.setAttribute('role', 'alert'); a.append(btn(state === 'stale' ? 'โหลดเมนูใหม่' : 'ลองใหม่', 'retry', 'btn pri'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); return c;
     }
     function setCounts() {
-      const n = host.staff ? host.total() : 0, s = $('[data-count] b'); if (s) s.textContent = String(n);
+      const n = host.total(), s = $('[data-count] b'); if (s) s.textContent = String(n);
       for (const b of root.querySelectorAll('.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', 'แจ้งเตือน' + (n ? ' ' + n + ' รายการใหม่' : '')); }
       const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN) me.append(node('span', reqN > 99 ? '99+' : String(reqN), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
     }
@@ -254,14 +263,14 @@
     }
     const RECENT = () => 'tklife-recent:' + S.id;
     // opening a menu leaves this page: the server checks it is still in this account's catalog, "recent" goes with the next visit's save
-    async function open(k) {
-      const a = apps().get(k); if (!a) return;
+    async function open(k0) {
+      const [k, part] = k0.split('~'), a = apps().get(k); if (!a) return;
       if (navigator.onLine === false) return toast('ออฟไลน์อยู่ เปิดเมนูไม่ได้');
       let r; try { r = await req('open', { sid: S.sid, k }); } catch (e) { if (e !== STALE) toast(a.label + ': ตรวจสิทธิ์ไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
       if (r.status === 403) { denied.add(k); invalidate(r.j.ver); toast(a.label + ': เมนูนี้ไม่พร้อมใช้งานแล้ว'); draw(); tell({ t: 'ver', ver: r.j.ver, perm: r.j.perm }); cv = null; return reload(); }
       if (!r.ok) return toast(a.label + ': ' + (r.status === 429 ? 'มีผู้ใช้งานมาก ลองใหม่ในอีกสักครู่' : 'ยังเปิดไม่ได้ ลองใหม่อีกครั้ง'));
       if (canSave()) ss.set(RECENT(), [{ k, t: Math.floor(Date.now() / 1000) }, ...(ss.get(RECENT()) || []).filter((x) => x.k !== k)].slice(0, RECENT_MAX));
-      host.open(a);
+      host.open(part ? { ...a, part } : a);
     }
     function pin(k) { const isOn = stored.pins.includes(k); if (!isOn && visPins(apps()).length >= PIN_MAX) return toast('เมนูโปรดได้สูงสุด ' + PIN_MAX + ' เมนู'); if (!isOn && stored.pins.length >= STORE_PINS) return toast('เมนูโปรดที่เก็บไว้เต็มแล้ว'); change({ op: isOn ? 'unpin' : 'pin', k }); }
     function move(k, dir) { const v = visPins(apps()), i = v.indexOf(k), j = i + dir; if (i < 0 || j < 0 || j >= v.length) return; change({ op: 'move', k, before: dir < 0 ? v[j] : v[j + 1] ?? null }); }
@@ -281,7 +290,7 @@
       window.scrollTo(0, 0); check(); host.refresh();
     }
     const theme = (t) => { t === 'dark' ? box.setAttribute('data-theme', 'dark') : box.removeAttribute('data-theme'); const b = $('[data-act=theme]'); b.replaceChildren(svg(t === 'dark' ? 'sun' : 'moon')); b.setAttribute('aria-label', t === 'dark' ? 'ใช้พื้นสว่าง' : 'ใช้พื้นมืด'); };
-    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), student: () => host.student(), bell: () => host.bell(), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: openAdmin, recheck: () => check(true),
+    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: openAdmin, recheck: () => check(true),
       theme: () => { const t = box.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tklife-theme', t); } catch (e) { /* this visit */ } theme(t); },
       retry: () => { state = 'ready'; minVer = null; minSeq = 0; $('#views').replaceChildren(node('p', 'กำลังโหลดเมนู…', 'loading')); reload(); },
       all: () => go('menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
@@ -295,9 +304,9 @@
     let t0 = null; try { t0 = localStorage.getItem('tklife-theme'); } catch (e) { /* */ }
     theme(t0); take(host.first.j, 0); draw();
     if (host.legacy) host.legacy().then((l) => { if (dead || !Array.isArray(l) || !l.length) return; links = l; if (state === 'ready' && (view === 'home' || view === 'search')) draw(view === 'search'); }, () => { /* the central menus alone */ });
-    if (host.kids) host.kids().then((k) => { if (dead || !k) return; kids = k; if (view === 'home' && state === 'ready') draw(); });
     const r0 = ss.get(RECENT()); if (Array.isArray(r0) && r0.length && canSave()) { ss.set(RECENT(), null); for (const x of r0.reverse()) if (apps().has(x.k)) queue.push({ op: 'recent', k: x.k, t: Number(x.t) || 0 }); if (queue.length) { recompute(); draw(); saveT = setTimeout(flush, 800); } }
-    return { setCounts, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = kids = null; queue = []; root.replaceChildren(); } };
+    // new facts about the student (js/hub/tk-student.js): drawn again, except while typing in the search box
+    return { setCounts, update() { if (dead || state !== 'ready' || !D) return; if (view === 'home' || view === 'menu') draw(); else setCounts(); }, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = null; queue = []; root.replaceChildren(); } };
   }
   window.TKGrid = { mount, robin };
 })();

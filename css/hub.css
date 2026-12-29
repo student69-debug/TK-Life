@@ -118,3 +118,13 @@ img.pv-photo:not([src]){visibility:hidden}
 .hub-frame iframe{flex:1;width:100%;min-height:0;border:0}
 /* menu page in dark colours: the "turn notifications on" line follows */
 .hub-new>[data-theme=dark] .push-line{background:#1c2d55;border-color:#26364f;color:#e7eefb}.hub-new>[data-theme=dark] .push-line>span,.hub-new>[data-theme=dark] .push-line b{color:inherit}
+/* a service of the student page over the menu page (js/hub/tk-student.js): only that service's cards, one way back. Dialogs (100) stay above it */
+.hub-svc{position:fixed;inset:0;z-index:95;overflow:auto;overscroll-behavior:contain;background:#F4F6FB;color:var(--ink-900);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.hub-svc[hidden],.hub-svc .svc-off,.hub-svc .pv-top,.hub-svc .pv-tabbar,.hub-svc .pv-foot,.hub-svc .push-slot,.hub-svc .pv-leave>.card-body.muted,.hub-svc>[hidden]{display:none!important}
+.hub-svc:focus{outline:none}.hub-svc-on{overflow:hidden}
+.hub-svc-top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:#fff;border-bottom:1px solid var(--line,#E3E7EF)}
+.hub-svc-top b{flex:1;min-width:140px;font:600 17px/1.35 var(--font-display);color:var(--navy-800);overflow-wrap:anywhere}.hub-svc .btn{min-height:44px}
+#hub-svc-msg,#hub-svc-acad{max-width:860px;margin:0 auto;padding:12px}#hub-svc-msg:empty{display:none}#hub-svc-msg .card{padding:16px}
+.hub-svc .pv-main{padding-bottom:0}#hub-svc-acad.mx .acs-sec:not(.acs-mx){display:none}
+.hub-svc-kids{display:grid;gap:8px;margin-top:10px}.hub-svc-kids .btn{min-height:48px;height:auto;white-space:normal}
+.hub-svc-row{width:100%;min-height:52px;height:auto;justify-content:flex-start;text-align:left;white-space:normal;border-bottom:1px solid var(--line,#E3E7EF);border-radius:8px}.hub-svc-row span{min-width:0;overflow-wrap:anywhere}.hub-svc-row b{display:block;font-weight:500}.hub-svc-row small{display:block;color:var(--ink-500);font-weight:400}
