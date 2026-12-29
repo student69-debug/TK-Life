@@ -30,6 +30,7 @@
     const k = P[name] ? name : (KIND.find(([r]) => r.test(name || '')) || [])[1] || 'grid', s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', P[k]); s.append(p); return s;
   }
+  svg.all = ['line', ...Object.keys(P).filter((k) => !/^(out|moon|sun|plus)$/.test(k))];   // what the menu form offers
   const btn = (t, act, c = 'btn', k) => { const b = node('button', t, c); b.type = 'button'; b.dataset.act = act; if (k != null) b.dataset.k = k; return b; };
   const key = (a) => a.dept + '.' + a.id, newer = (a, b) => BigInt(a || '0') > BigInt(b || '0');
   const ss = { get: (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this visit only */ } } };

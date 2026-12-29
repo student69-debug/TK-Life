@@ -66,6 +66,7 @@ window.HUB_LINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06C7
 // nothing for students (its page is for the staff side only): it is never shown to them, and the management page says so. undefined = the department's own page
 window.HUB_PARTS = { 'life/apps/leave': 'leave', 'life/apps/behavior': 'score', 'life/apps/behavior?tab=inquiry': 'inq', 'life/apps/behavior?tab=pk04': 'pk04', 'life/apps/care': 'care', 'life/apps/care?tab=visit': 'pin',
   'life/apps/nurse': 'nurse', 'life/apps/lost': 'lost', 'life/apps/cert': 'cert', 'life/apps/poll': 'poll', 'life/parent': 'page', 'academic/ol': 'line', 'academic/news': 'acad', 'academic/mx': 'mx' };
-window.HUB_PART = (dept, route) => { const r = route || '', o = /^parent\?open=(leave|score|care|cert|lost|line)$/.exec(r), at = (k) => (Object.hasOwn(window.HUB_PARTS, k) ? window.HUB_PARTS[k] : null);
+window.HUB_PART = (dept, route) => { if (/^https:/.test(route || '')) return undefined;   // a full address the owner set: opened as it is
+  const r = route || '', o = /^parent\?open=(leave|score|care|cert|lost|line)$/.exec(r), at = (k) => (Object.hasOwn(window.HUB_PARTS, k) ? window.HUB_PARTS[k] : null);
   if (o) return (o[1] === 'line') === (dept === 'academic') ? o[1] : null;
   return at(dept + '/' + r) || (dept === 'life' ? at('life/' + r.split('?')[0]) : undefined); };

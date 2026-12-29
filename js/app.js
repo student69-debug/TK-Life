@@ -253,6 +253,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['31 ธ.ค. 2569', 'หน้าจัดการเมนูแบบง่าย (ผู้ดูแลส่วนกลาง): เพิ่ม แก้ไข ปิดเมนู เลือกผู้ใช้และตำแหน่งในหน้าเดียว บันทึกแล้วมีผลทันที'],
     ['31 ธ.ค. 2569', 'ช่วงที่มีผู้ใช้พร้อมกันจำนวนมาก: เมนูขึ้นก่อน คะแนนและงานค้างทยอยตามมา · ระบบเข้าให้อัตโนมัติ ไม่ต้องรีเฟรช'],
 ['31 ธ.ค. 2569', 'หน้าเมนูของนักเรียน: แตะเมนูแล้วเปิดบริการนั้นทันที ปิดแล้วกลับมาหน้าเมนูเดิม · การ์ด "งานที่รอคุณ" และตัวเลขบนกระดิ่ง · สถานะคำขอออก ห้องพยาบาล ปค.03 / ปค.04 เก็บของได้ และกลุ่ม LINE อยู่ในหน้าเมนู'],
     ['31 ธ.ค. 2569', 'เมนู TK Online Classroom ของฝ่ายวิชาการ เปลี่ยนชื่อที่แสดงเป็น "กลุ่ม LINE ห้องเรียน" · ค้นหาด้วยชื่อเดิมได้'],
@@ -616,11 +617,11 @@
     if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, late, pause, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
     grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
-      open: (a) => { const d = dept(a.dept); if (!d) return; if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
+      open: (a) => { const d = dept(a.dept); if (!d) return; if (/^https:\/\/[^\s"'<>\\]+$/.test(a.route || '')) { markFrom(); location.href = a.route; return; } if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
       bell: () => (stu ? stu.bell() : tbOpen('bell')), full: () => openStudent(), news: whatsNew, signOut,
       legacy: stu ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
       today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
-      admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL })) : null });
+      admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL, site: (id) => new URL(dept(id).url, location.href).href })) : null });
     if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));
   }
   // the student page of today, with a way back to the menus. Going back reloads: Student Life's module keeps its own timers and
