@@ -50,7 +50,7 @@
     $('.hd .bell').append(svg('bell')); $('.hd .out').prepend(svg('out')); $('.mark').src = host.logo;
 
     /* ---- state of ONE session. Whoever signs in next gets a new mount (js/app.js), so nothing here is ever handed over ---- */
-    let reqN = 0, dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
+    let watchN = 0, reqN = 0, dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
       links = [], showOld = false;   // shortcuts of the page of today (host.legacy), see legacy()
     const stu = host.stu || null;   // a student / parent account: what each menu opens, what comes with it, the bell (js/hub/tk-student.js)
     const kidsNow = () => stu?.kids() || null;   // null = not known: only the way to the student page is shown
@@ -74,7 +74,7 @@
       const v = j.catalog.ver ?? null;
       if (epoch && j.epoch && j.epoch !== epoch) restarted(j.epoch);
       if (minVer != null && v != null && v < minVer) { if (my > minSeq) old(); throw STALE; }   // older than what was shown: a contradiction = hide; just late = drop
-      S = { id: j.me.id, sid: j.me.sid }; D = j; reqN = j.access?.req || 0; epoch = j.epoch || epoch; cv = { ver: v, perm: j.catalog.perm ?? null }; minVer = v; minSeq = seq; denied = new Set();
+      S = { id: j.me.id, sid: j.me.sid }; D = j; reqN = j.access?.req || 0; watchN = j.access?.watch || 0; epoch = j.epoch || epoch; cv = { ver: v, perm: j.catalog.perm ?? null }; minVer = v; minSeq = seq; denied = new Set();
       if (newer(j.prefs.rev, base.rev) || base.rev === '0') base = j.prefs;
       state = 'ready'; fails = 0; nextCheck = Date.now() + CHECK_MS; netMsg = ''; recompute();
     }
@@ -112,7 +112,7 @@
         if (!r.ok) throw Error();
         if (j.epoch && epoch && j.epoch !== epoch) { restarted(j.epoch); await reload(); return; }
         if (minVer != null && j.ver != null && j.ver < minVer) { if (r.seq > minSeq) old(); return; }
-        fails = 0; nextCheck = Date.now() + CHECK_MS; if (netMsg) { netMsg = ''; draw(); } if ((j.req || 0) !== reqN) { reqN = j.req || 0; if (view === 'me') draw(); else setCounts(); }
+        fails = 0; nextCheck = Date.now() + CHECK_MS; if (netMsg) { netMsg = ''; draw(); } if ((j.req || 0) !== reqN || (j.watch || 0) !== watchN) { reqN = j.req || 0; watchN = j.watch || 0; if (view === 'me') draw(); else setCounts(); }
         if (!same(j)) { tell({ t: 'ver', ver: j.ver, perm: j.perm }); invalidate(j.ver); await reload(); } else if (newer(j.rev, base.rev) && !sending) await reload();
         if (waiting) { waiting = false; flush(); }
       }).catch((e) => { if (e === STALE) return; fails++; nextCheck = Date.now() + Math.min(CHECK_MS * 2 ** (fails - 1), MAX_WAIT) * (0.8 + Math.random() * 0.4);
@@ -221,6 +221,7 @@
     function meView(m) {
       const w = node('div'), c = card('บัญชีนี้'), a = node('div', null, 'acts');
       for (const [k, v] of [['ชื่อ', D.me.name || host.name], ['กลุ่มผู้ใช้', GROUP[D.catalog.groups?.[0]] || '-'], ['เมนูที่ใช้ได้', m.size + ' เมนู']]) { const r = node('div', null, 'req'); r.append(node('span', k), node('span', v)); c.append(r); }
+      if (access().watch != null && manages()) a.append(btn('เฝ้าระวังระบบ' + (watchN ? ' · ผิดปกติ ' + watchN : ''), 'watch', watchN ? 'btn dng' : 'btn pri'));
       if (manages()) a.append(btn(access().approver ? 'จัดการเมนู' + (reqN ? ' · มีคำขอ ' + reqN : '') : 'จัดการเมนูของฝ่าย', 'admin', 'btn pri'));
       a.append(btn('มีอะไรใหม่', 'news'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); w.append(node('h1', 'ฉัน', 'vt'), c); return w;
     }
@@ -229,7 +230,7 @@
       c.setAttribute('role', 'alert'); a.append(btn(state === 'stale' ? 'โหลดเมนูใหม่' : 'ลองใหม่', 'retry', 'btn pri'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); return c;
     }
     function setCounts() {
-      const n = host.total(), s = $('[data-count] b'); if (s) s.textContent = String(n);
+      const n = host.total() + watchN, s = $('[data-count] b'); if (s) s.textContent = String(n);
       for (const b of root.querySelectorAll('.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', 'แจ้งเตือน' + (n ? ' ' + n + ' รายการใหม่' : '')); }
       const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN) me.append(node('span', reqN > 99 ? '99+' : String(reqN), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
     }
@@ -279,10 +280,10 @@
 
     /* ---- the manager page (js/hub/tk-admin.js), loaded only when opened ---- */
     function closeAdmin() { if (adminOff) { adminOff(); adminOff = null; } }
-    async function openAdmin() {
+    async function openAdmin(first) {
       view = 'admin'; const v = $('#views'); v.replaceChildren(node('p', 'กำลังโหลดหน้าจัดการ…', 'loading'));
       for (const b of root.querySelectorAll('.nav [data-go]')) b.removeAttribute('aria-current');
-      try { const b = node('div'), stop = await host.admin(b, { S, access: access(), epoch: () => epoch, svg, toast, req: null, lost: host.lost, today: host.today, changed: () => { nextCheck = 0; }, count: (n) => { reqN = n; setCounts(); } }); if (dead || view !== 'admin') return stop(); adminOff = stop; v.replaceChildren(b); }
+      try { const b = node('div'), stop = await host.admin(b, { S, access: access(), epoch: () => epoch, svg, toast, req: null, lost: host.lost, today: host.today, changed: () => { nextCheck = 0; }, count: (n) => { reqN = n; setCounts(); }, first, watch: (n) => { if (n !== watchN) { watchN = n; setCounts(); } } }); if (dead || view !== 'admin') return stop(); adminOff = stop; v.replaceChildren(b); }
       catch (e) { if (!dead) { view = 'me'; draw(); toast('โหลดหน้าจัดการไม่สำเร็จ ลองใหม่อีกครั้ง'); } }
     }
     async function go(v) {
@@ -292,7 +293,7 @@
       window.scrollTo(0, 0); check(); host.refresh();
     }
     const theme = (t) => { t === 'dark' ? box.setAttribute('data-theme', 'dark') : box.removeAttribute('data-theme'); const b = $('[data-act=theme]'); b.replaceChildren(svg(t === 'dark' ? 'sun' : 'moon')); b.setAttribute('aria-label', t === 'dark' ? 'ใช้พื้นสว่าง' : 'ใช้พื้นมืด'); };
-    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: openAdmin, recheck: () => check(true),
+    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(watchN), watch: () => openAdmin('watch'), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: () => openAdmin(), recheck: () => check(true),
       theme: () => { const t = box.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tklife-theme', t); } catch (e) { /* this visit */ } theme(t); },
       retry: () => { state = 'ready'; minVer = null; minSeq = 0; $('#views').replaceChildren(node('p', 'กำลังโหลดเมนู…', 'loading')); reload(); },
       all: () => go('menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
@@ -308,7 +309,7 @@
     if (host.legacy) host.legacy().then((l) => { if (dead || !Array.isArray(l) || !l.length) return; links = l; if (state === 'ready' && (view === 'home' || view === 'search')) draw(view === 'search'); }, () => { /* the central menus alone */ });
     const r0 = ss.get(RECENT()); if (Array.isArray(r0) && r0.length && canSave()) { ss.set(RECENT(), null); for (const x of r0.reverse()) if (apps().has(x.k)) queue.push({ op: 'recent', k: x.k, t: Number(x.t) || 0 }); if (queue.length) { recompute(); draw(); saveT = setTimeout(flush, 800); } }
     // new facts about the student (js/hub/tk-student.js): drawn again, except while typing in the search box
-    return { setCounts, update() { if (dead || state !== 'ready' || !D) return; if (view === 'home' || view === 'menu') draw(); else setCounts(); }, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = null; queue = []; root.replaceChildren(); } };
+    return { setCounts, watch() { if (state === 'ready' && access().watch != null && manages() && !(adminOff && adminOff.dirty && adminOff.dirty())) { closeAdmin(); openAdmin('watch'); } }, update() { if (dead || state !== 'ready' || !D) return; if (view === 'home' || view === 'menu') draw(); else setCounts(); }, unmount() { if (dead) return; dead = true; closeAdmin(); off.abort(); if (bc) bc.close(); clearTimeout(saveT); clearTimeout(toastT); clearTimeout(wakeT); D = S = null; queue = []; root.replaceChildren(); } };
   }
   window.TKGrid = { mount, robin };
 })();

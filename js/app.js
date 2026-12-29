@@ -239,12 +239,12 @@
     <button type="button" class="tb-main" data-hub-tb="menu" aria-label="เปิดเมนูทุกฝ่าย">${icon('layout-grid')}<span>เมนู</span></button>
     <button type="button" class="tb-bell" data-hub-tb="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n">${total() ? (total() > 99 ? '99+' : total()) : ''}</b></button>
     <button type="button" data-hub-tb="me" aria-label="บัญชีของฉัน">${icon('circle-user-round')}<span>ฉัน</span></button></nav>`;
-  function tbOpen(k) {
+  function tbOpen(k, sick) {
     if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return refresh(30e3); }
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
     if (k === 'search') return findMenu();
     if (k === 'menu') UI.dialog({ title: 'ทุกฝ่าย', footer: close, body: `<div class="hub-tiles">${DEPTS.map((d) => tile(d, num(counts[d.id]))).join('')}</div>` });
-    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `${countWarning}<div class="hub-bell">${DEPTS.filter((d) => !d.soon).map((d) => { const n = num(counts[d.id]);
+    if (k === 'bell') UI.dialog({ title: 'แจ้งเตือนของฉัน', footer: close, body: `${countWarning}<div class="hub-bell">${num(sick) ? `<button type="button" class="hub-bell-row" data-hub-watch style="width:100%;text-align:left"><span class="grow"><b>เฝ้าระวังระบบ</b><span class="muted small"> · พบความผิดปกติ</span></span><span class="hub-count">${num(sick)}</span>${icon('chevron-right', 'i16')}</button>` : ''}${DEPTS.filter((d) => !d.soon).map((d) => { const n = num(counts[d.id]);
       return `<a class="hub-bell-row" href="${esc(d.url)}"><span class="grow"><b>${esc(d.name)}</b><span class="muted small"> · ${esc(d.site)}</span></span>${n ? `<span class="hub-count">${n > 99 ? '99+' : n}</span>` : countWarning ? '—' : '<span class="muted small">ไม่มีใหม่</span>'}${icon('chevron-right', 'i16')}</a>`; }).join('')}</div>
       <p class="muted small">แจ้งเตือนที่ยังไม่ได้อ่านใน 14 วันล่าสุด · กดเพื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น</p>` });
     if (k === 'me' && me) UI.dialog({ title: 'บัญชีของฉัน', body: `<p><b>${esc(me.name || '')}</b><br><span class="muted">${esc(me.email || '')}</span></p>`,
@@ -253,6 +253,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['1 ม.ค. 2570', 'หน้าเฝ้าระวังระบบ (เจ้าของระบบ): จำนวนผู้ใช้ สถานะระบบ ทยอยเปิดนักเรียนอัตโนมัติ แจ้งเตือนเมื่อผิดปกติ และปุ่มกลับหน้าเดิม'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนูแบบง่าย (ผู้ดูแลส่วนกลาง): เพิ่ม แก้ไข ปิดเมนู เลือกผู้ใช้และตำแหน่งในหน้าเดียว บันทึกแล้วมีผลทันที'],
     ['31 ธ.ค. 2569', 'ช่วงที่มีผู้ใช้พร้อมกันจำนวนมาก: เมนูขึ้นก่อน คะแนนและงานค้างทยอยตามมา · ระบบเข้าให้อัตโนมัติ ไม่ต้องรีเฟรช'],
 ['31 ธ.ค. 2569', 'หน้าเมนูของนักเรียน: แตะเมนูแล้วเปิดบริการนั้นทันที ปิดแล้วกลับมาหน้าเมนูเดิม · การ์ด "งานที่รอคุณ" และตัวเลขบนกระดิ่ง · สถานะคำขอออก ห้องพยาบาล ปค.03 / ปค.04 เก็บของได้ และกลุ่ม LINE อยู่ในหน้าเมนู'],
@@ -586,7 +587,7 @@
     if (g !== bootGen) return true;
     late = tries || (r && performance.now() - t0 > 1000) ? Math.random() * Math.min(300e3, 30e3 + (performance.now() - t0) * 60 + tries * 30e3) : 0;   // a crowd: the students' own facts follow at different moments
     if (r && r.ok && p.role === 'parent' && !r.j?.catalog?.apps?.length) return false;   // no menu published for students yet: their own page, never an empty one
-    if (r && r.ok) { setMark('new'); mountGrid(p, r, css); return true; }
+    if (r && r.ok) { setMark('new'); mountGrid(p, r, css); const ms = Math.round(performance.now() - t0); if (r.j?.access && 'watch' in r.j.access) { says = true; if (tries || ms > 5000 || Math.random() < .1) say({ ms, busy: tries }); } return true; }
     if (r && (r.status === 401 || r.status === 409)) { switched(); return true; }
     // not in the trial, switched off, or not installed: today's page. Any other refusal is about rights: say it, no old menus
     if (r && (r.status === 404 || (r.status === 403 && r.j && r.j.reason === 'closed'))) { setMark('old'); return false; }
@@ -598,6 +599,10 @@
     return true;
   }
   let late = 0;
+  // to the owner's watch page, numbers only: one opening in ten, every slow or refused one, and at most one error of this page's own scripts. A little later, sent once, never waited for
+  let says = false; const say = (p) => setTimeout(() => rpc('hub_report', { p }).catch(() => { /* never mind */ }), 5e3 + Math.random() * 25e3);
+  window.addEventListener('error', (e) => { if (says && grid && String(e.filename || '').startsWith(new URL('js/', location.href.split(/[?#]/)[0]).href)) { says = false; say({ script: 1 }); } });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-watch]')) { document.querySelector('#dialog-root [data-close]')?.click(); grid?.watch(); } });
   // 2, 4, 8 … 30 s, each time somewhere in the upper half: a school that was refused together does not come back together
   const pause = (n) => Math.min(30e3, 2000 * 2 ** n) * (.5 + Math.random() * .5);
   // resolves after ms (while the page is looked at), at once when the person presses, 'old' = wants the page of before
@@ -618,7 +623,7 @@
     grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; if (/^https:\/\/[^\s"'<>\\]+$/.test(a.route || '')) { markFrom(); location.href = a.route; return; } if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
-      bell: () => (stu ? stu.bell() : tbOpen('bell')), full: () => openStudent(), news: whatsNew, signOut,
+      bell: (n) => (stu ? stu.bell() : tbOpen('bell', n)), full: () => openStudent(), news: whatsNew, signOut,
       legacy: stu ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
       today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL, site: (id) => new URL(dept(id).url, location.href).href })) : null });
@@ -781,6 +786,7 @@
   // a tapped notification (sw.js): staff go to the department's page of that notice; students stay here (their page shows it)
   const go = (url, tag) => { if (typeof url !== 'string' || !/^#\//.test(url)) return;
     if (!current) { try { sessionStorage.setItem('tklife-go', JSON.stringify([url, tag || '', Date.now()])); } catch (x) { /* */ } return; }
+    if (tag === 'hub-watch') { window.scrollTo(0, 0); grid?.watch(); return; }
     if (current.role === 'parent') { window.scrollTo(0, 0); if (stu) stu.bell(); else boot(); } else { markFrom(); location.href = noticeHref({ url, tag }); } };
   window.Hub = { rpc, go, uid: () => current?.id || '', _test: { mountAcad, mountFives, fivesTeam, boot, refresh, fetchCounts, loadMenus, hold, within, studentSignIn, loadSL, deptOf, noticeHref, findIn, menuHref, cleanMenu, deptMenus, acFiles, okHref, scFor } };
   if (REL.home && window.TKSupabase) connect();

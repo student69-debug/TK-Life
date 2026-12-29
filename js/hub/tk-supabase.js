@@ -43,11 +43,13 @@
     delegate:['hub_delegation_set','p_dept p_user p_side p_scopes p_starts p_ends p_reason'],delegate_end:['hub_delegation_end','p_id p_reason'],mode:['hub_dept_mode_set','p_dept p_mode p_reason'],
     // v1.8.0 draft (one approver): one press on / off · back to a line of the history · requests
     place:['hub_menu_set','p_items p_reason'],menu:['hub_menu_save','p_id p_expected p p_reason'],own:['hub_group_confirm','p_id p_groups p_reason p_expected'],switch:['hub_app_switch','p_id p_on p_groups p_home p_reason p_expected'],back:['hub_app_back','p_log_id p_reason p_expected'],
-    request:['hub_request_put','p_id p_on p_groups p_reason p_expected'],decide:['hub_request_decide','p_id p_ok p_reason p_expected'],withdraw:['hub_request_withdraw','p_id']};
+    request:['hub_request_put','p_id p_on p_groups p_reason p_expected'],decide:['hub_request_decide','p_id p_ok p_reason p_expected'],withdraw:['hub_request_withdraw','p_id'],
+    // v2.3.0: the owner's watch page
+    watch_act:['hub_watch_act','p_action']};
   const READS={managed:['hub_managed_departments',''],apps:['hub_dept_apps','p_dept'],app:['hub_app_get','p_id'],diff:['hub_source_diff','p_dept'],meta:['hub_source_meta','p_dept'],
     log:['hub_app_log_list','p_dept p_before p_limit p_app'],preview:['hub_preview','p_dept p_group p_id p_settings p_at p_many'],holds:['hub_hold_list','p_dept'],
     past:['hub_source_past','p_dept'],topics:['hub_confirm_list',''],topic_log:['hub_confirm_log_list','p_dept p_before p_topic'],
-    summary:['hub_central_summary',''],people:['hub_delegation_list','p_dept'],staff:['hub_staff_find','p_text p_central'],preview_all:['hub_preview_all','p_group p_role'],requests:['hub_request_list','']};
+    summary:['hub_central_summary',''],people:['hub_delegation_list','p_dept'],staff:['hub_staff_find','p_text p_central'],preview_all:['hub_preview_all','p_group p_role'],requests:['hub_request_list',''],watch:['hub_watch_get','']};
   const EPOCH=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // the epoch goes with THIS request only: the builder's own headers are copied first, the client's shared headers are never
   // changed. A client version that offers neither way = no write is sent (null).
@@ -151,7 +153,7 @@
         if(!r.ok)return r;
         if(name==='data'){if(r.j?.me?.id!==s0.uid)return notMine;return {...r,j:{...r.j,me:{...r.j.me,sid:s0.sid}}}}
         if(name==='ver'){const v=r.j;if(v===null)return denied;if(!v||v.uid!==s0.uid)return notMine;
-          return {...r,j:{sid:s0.sid,ver:v.ver??null,perm:v.perm??null,rev:v.rev??'0',epoch:v.epoch??null,...(v.req==null?{}:{req:v.req})}}}
+          return {...r,j:{sid:s0.sid,ver:v.ver??null,perm:v.perm??null,rev:v.rev??'0',epoch:v.epoch??null,...(v.req==null?{}:{req:v.req}),...(v.watch==null?{}:{watch:v.watch})}}}
         if(name==='prefs'&&r.j?.uid!==s0.uid)return notMine;
         return r;
       },
