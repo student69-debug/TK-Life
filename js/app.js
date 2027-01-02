@@ -45,7 +45,7 @@
   function clearPage(text) {
     pageGen++; bootGen++; current = null; shown = ''; me = null; counts = {}; countWarning = '';
     countsReq = null; countsAt = countsNext = countsFails = 0; acKeep = acSc = null;
-    dropStudent(); if (grid) { grid.unmount(); grid = null; }
+    dropStudent(); if (grid) { grid.unmount(); grid = null; } try { sessionStorage.removeItem('tklife-pic'); } catch (e) { /* */ }
     const d = $('#dialog-root'), hub = $('#hub');
     if (d) d.innerHTML = '';
     document.querySelectorAll('.cf-scrim').forEach((x) => x.remove());
@@ -67,7 +67,10 @@
   // which department a notice belongs to (same split as public.hub_my_counts)
   // a notification's url alone (tapped push) names THK-Academic by its routes (none of them exists at Student Life)
   const ACAD = /^#\/(sv|tt|sub|lp|admins|academic|news|cal|mx|ol|fu|ns|rs|ev)([/?]|$)/;
-  const deptOf = (n) => (n.src === 'hr' || /^hr-/.test(n.tag || '') ? 'hr' : n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
+  // TK ONE SERVICES is told by its sender tag, not by the link alone: some of its notices forgot the '#/repair/' of their link (2 Jan 2027).
+  // Same list as file F-1 (hub_my_counts, rule 2); change both together
+  const ONE = /^(nt-answer|nt-improve|nt-report|nt-team|tk-fb|tk-fb-answer|mail-new|mail-claim|mail-remind|mail-round|mail-expect|mail-expect-arrived|news-pr|news-pr-accept|news-pr-post|news-pr-reject|svc-after-hours)$/; // the same names as in hub_my_counts(): a new one is added to both
+  const deptOf = (n) => (ONE.test(n.tag || '') ? 'general' : n.src === 'hr' || /^hr-/.test(n.tag || '') ? 'hr' : n.src === 'academic' || ACAD.test(n.url || '') ? 'academic' : /^#\/repair/.test(n.url || '') ? 'general' : 'life');
   // a notice link: only '#/…' routes of the department's site, never anything else from the data
   const noticeHref = (n) => { const d = dept(deptOf(n)); const u = n.url || ''; return d.id === 'general' || !/^#\/[\w\-/?=&.%]*$/.test(u) ? d.url : d.url + u; };
 
@@ -249,11 +252,11 @@
     if (live !== id) return null;
     const mk = m.status === 'fulfilled' && m.value ? m.value : {}, seen = Math.max(0, ...[mk.at, mk.cleared].map((x) => Date.parse(x) || 0)), since = Date.now() - 14 * 864e5;
     const list = [a, b, c].flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).map((x) => { const at = Date.parse(x.at) || 0;
-      return { ...x, t: at, dept: x.src === 'life' && /^#\/repair/.test(x.url || '') ? 'general' : x.src, fresh: !x.read_at && at > since && (x.src !== 'academic' || at > seen) }; });
+      return { ...x, t: at, dept: x.src === 'life' && (/^#\/repair/.test(x.url || '') || (counts.rule === 2 && ONE.test(x.tag || ''))) ? 'general' : x.src, fresh: !x.read_at && at > since && (x.src !== 'academic' || at > seen) }; });
     return { list: list.sort((x, y) => y.t - x.t), bad: [[a, 'กิจการนักเรียน · บริหารทั่วไป'], [b, 'วิชาการ'], [c, 'บริหารงานบุคคล']].filter(([r]) => r.status !== 'fulfilled').map((x) => x[1]) };
   }
   // the page of a notice: TK ONE SERVICES writes '#/repair/…' for its own '#/…' (nt- / tk-fb without it)
-  const inboxHref = (x) => { const u = String(x.url || ''), one = /^(nt-|tk-fb$)/.test(x.tag || '') || x.dept === 'general', d = dept(one ? 'general' : x.dept), r = one ? u.replace(/^#\/repair\/?/, '#/') : u; return /^#\/[\w\-/?=&.%]*$/.test(r) ? d.url + r : d.url; };
+  const inboxHref = (x) => { const u = String(x.url || ''), one = ONE.test(x.tag || '') || x.dept === 'general', d = dept(one ? 'general' : x.dept), r = one ? u.replace(/^#\/repair\/?/, '#/') : u; return /^#\/[\w\-/?=&.%]*$/.test(r) ? d.url + r : d.url; };
   const ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชั่วโมงที่แล้ว' : new Date(t).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }); };
   function openInbox(sick, first) {
     let pick = dept(first) ? first : '', box = null;
@@ -264,7 +267,7 @@
         ${!box ? '<p class="muted" role="status">กำลังโหลด…</p>' : `${box.bad.length ? `<div class="notice warn" role="alert">โหลดไม่สำเร็จ: ${esc(box.bad.join(' · '))}</div>` : ''}<div class="hub-bell">${all.map((x) => `<a class="hub-bell-row${x.fresh ? ' new' : ''}" href="${esc(inboxHref(x))}"><span class="grow"><b>${esc(x.title)}</b>${x.body ? `<br><span class="small">${esc(x.body)}</span>` : ''}<br><span class="muted small">${esc(dept(x.dept).name)} · ${esc(ago(x.t))}${x.fresh ? ' · ใหม่' : ''}</span></span>${icon('chevron-right', 'i16')}</a>`).join('') || '<p class="muted">ยังไม่มีแจ้งเตือน</p>'}</div>
         <p class="muted small">ตัวเลขสีแดง = ยังไม่ได้อ่านใน 14 วัน · หายเมื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น (ของบริหารทั่วไปหายเมื่อเปิดกระดิ่งใน Student Life)</p>`}`; UI.refreshIcons(); };
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-ib]'); if (b) { pick = b.dataset.ib; draw(); el.querySelector(`[data-ib="${pick}"]`)?.focus(); } });
-    draw(); const p = current; Promise.all([readInbox(), readCounts()]).then(([r, c]) => { if (!r || current !== p) return; box = r; showCounts(p, c); draw(); });
+    draw(); const p = current; readCounts().then(async (c) => { if (current !== p) return; showCounts(p, c); const r = await readInbox(); if (!r || current !== p) return; box = r; draw(); });   // numbers first: the list follows the rule they were counted with
   }
   // a department is listed here when it has a function that says what waits for the signed-in account (its own rights). note = what that function does not cover.
   // To add one: a row with the function's name; request text for the departments: TK_LIFE_MY_TASKS_REQUEST.md
@@ -297,6 +300,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['2 ม.ค. 2570', 'แสดงรูปโปรไฟล์ของคุณที่หน้าแรกและหน้า "ฉัน" · ใช้รูปเดียวกับ Student Life และ TK-Academic เปลี่ยนที่เว็บใดเว็บหนึ่งแล้วเห็นเหมือนกัน'],
     ['2 ม.ค. 2570', 'หน้าครู: ตัวเลขแจ้งเตือนรวมอยู่ที่ปุ่มเมนู · กดตัวเลขสีแดงบนการ์ดฝ่ายเพื่อดูแจ้งเตือนของฝ่ายนั้น · ปุ่ม "งานของฉัน" รวมงานที่รอคุณ · กระดิ่งด้านบนเป็นประวัติแจ้งเตือนรวมทุกฝ่าย'],
     ['2 ม.ค. 2570', 'หน้าครู: ปุ่มเมนูตรงกลางด้านล่างแสดงทางเข้าเว็บไซต์ทั้ง 4 ฝ่ายพร้อมโลโก้ กดแล้วเข้าเว็บของฝ่ายได้ทันที'],
     ['2 ม.ค. 2570', 'หน้าครู: แสดงเฉพาะเมนูที่ผู้ดูแลเปิดให้ครู ทั้งหน้าแรก หน้าเมนู และหน้าค้นหา · ไม่มีทางลัดเดิมและปุ่ม "ใช้หน้าเดิม" แล้ว · แจ้งเตือนของทุกฝ่ายเหมือนเดิม'],
@@ -664,6 +668,20 @@
       setTimeout(() => { if (!document.hidden) return done(); document.addEventListener('visibilitychange', () => done(), { once: true }); }, ms); });
   }
   const TITLE = { admin: 'ผู้ดูแลระบบ', counselor: 'ครูแนะแนว', grade_head: 'หัวหน้า / รองหัวหน้าระดับ', inspector: 'สารวัตรนักเรียน', executive: 'ผู้บริหาร', teacher: 'ครู' };   // the account's role in Student Life
+  /* the person's own picture: staff-photos/<account id>.jpg, the one file Student Life and TK-Academic write (private bucket; the file's own rules decide).
+     Only this account's picture is asked for: one signed link, used again for 50 minutes in this tab. "No picture" is never remembered, so a new one shows at the
+     next visit. A replaced file keeps its link; its browser cache is one minute. */
+  const PIC = 'tklife-pic';
+  async function myPhoto(p, fresh) {
+    const id = live; if (p.role === 'parent' || uidOf(id) !== p.id) return null;
+    if (!fresh) try { const k = JSON.parse(sessionStorage.getItem(PIC)); if (k && k.id === p.id && Date.now() - k.t < 50 * 6e4 && Date.now() >= k.t) return k.u; } catch (e) { /* */ }
+    let u = null; try { const { data, error } = await within(sb.storage.from('staff-photos').createSignedUrl(p.id + '.jpg', 3600), 10000); u = !error && data && data.signedUrl || null; } catch (e) { /* the initial stays */ }
+    if (live !== id || current !== p) return null;   // another account meanwhile
+    try { u ? sessionStorage.setItem(PIC, JSON.stringify({ id: p.id, u, t: Date.now() })) : sessionStorage.removeItem(PIC); } catch (e) { /* this page only */ }
+    return u;
+  }
+  // ฉัน: position from TK HR, learning area from TK-Academic (their main sources, owner 2 Jan 2027); own row only, read when the page is opened
+  const mySource = (p) => Promise.all([['hr_people', 'position'], ['ss_people', 'dept']].map(([t, c]) => within(sb.from(t).select(c).eq('user_id', p.id).limit(1).maybeSingle(), 8000).then(({ data, error }) => (error ? null : String((data && data[c]) || '').trim()), () => null))).then(([position, dept]) => ({ position, dept }));
   function mountGrid(p, first, css) {
     me = p; pageGen++;
     const hub = $('#hub'), box = document.createElement('div');
@@ -671,7 +689,7 @@
     if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
     const id = shown;
     if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, late, pause, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
-    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), central: onlyCentral(p), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
+    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), photo: stu ? null : (fresh) => myPhoto(p, fresh), source: () => mySource(p), central: onlyCentral(p), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; if (/^https:\/\/[^\s"'<>\\]+$/.test(a.route || '')) { markFrom(); location.href = a.route; return; } if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
       bell: (n, d) => (stu ? stu.bell() : onlyCentral(p) ? openInbox(n, d) : tbOpen('bell', n)), tasks: readTasks, full: () => openStudent(), news: whatsNew, signOut,
