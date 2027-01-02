@@ -193,12 +193,21 @@
       return w;
     }
     function menuView(all) {
+      // teachers (owner, 2 Jan 2027): only the four departments, 2 × 2; their menus are on the first page and, all of them, under search
+      if (host.central) { const t = node('div'); t.append(node('h1', 'เมนู', 'vt'), sitesCard()); return t; }
       const m = new Map([...all].filter(([, a]) => a.level !== 'HOME_ONLY'));   // first page only: not in this list, still found by search
       const every = [...withMore(robin([...m.values()])), ...(stu ? stu.extra() : [])], list = every.filter((a) => !deptF || a.dept === deptF), fl = node('div', null, 'fl'), w = node('div'); fl.setAttribute('role', 'group'); fl.setAttribute('aria-label', 'กรองตามฝ่าย');
       for (const d of ['', ...ORDER]) { const n = every.filter((a) => !d || a.dept === d).length; if (d && !n) continue; const b = btn((d ? DTH[d] : 'ทุกฝ่าย') + ' (' + n + ')', 'dept', d ? 'd-' + d : 'd-all', d); b.setAttribute('aria-pressed', String(deptF === d)); fl.append(b); }
       w.append(node('h1', 'แอปทั้งหมด', 'vt'), fl, card(deptF ? DNAME[deptF] : 'ทุกฝ่าย', list.length + ' เมนู', list.length ? grid(list) : node('p', 'ยังไม่มีเมนู', 'empty')));
-      if (host.staff && !host.central) { const g = node('div', null, 'sites'); for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; const n = host.count(d.id); b.append(i, node('span', d.name + ' · ' + d.site, 'lb')); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); } w.append(card('เข้าเว็บของฝ่าย', null, g)); }
+      if (host.staff && !host.central) w.append(sitesCard());
       return w;
+    }
+    // the way into each department's own site: same sign-in, its own rights and menus there
+    function sitesCard() {
+      const g = node('div', null, host.central ? 'sites two2' : 'sites');
+      for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'), n = host.count(d.id), lb = node('span', host.central ? null : d.name + ' · ' + d.site, 'lb'); i.src = d.logo; i.alt = ''; i.width = i.height = host.central ? 64 : 36;
+        if (host.central) lb.append(node('b', d.name), node('small', d.site)); b.append(i, lb); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); }
+      return card('เข้าเว็บของฝ่าย', null, g);
     }
     // the shortcuts of the page of today that the central menus do not have yet: same list, same filter, same addresses (host.legacy). Nobody loses a service;
     // a menu that gets published takes its place here by itself. Not from the registry: a Hold there stays a Hold
@@ -233,6 +242,7 @@
     function setCounts() {
       const n = host.total() + watchN, s = $('[data-count] b'); if (s) s.textContent = String(n);
       for (const b of root.querySelectorAll('.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', 'แจ้งเตือน' + (n ? ' ' + n + ' รายการใหม่' : '')); }
+      for (const b of root.querySelectorAll('.two2 .site')) { const c = host.count(b.dataset.k); b.querySelector('.cnt')?.remove(); if (c) b.append(node('span', c > 99 ? '99+' : String(c), 'cnt')); }
       const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN) me.append(node('span', reqN > 99 ? '99+' : String(reqN), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
     }
     function draw(focusQ) {
@@ -297,7 +307,7 @@
     const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(watchN), watch: () => openAdmin('watch'), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: () => openAdmin(), recheck: () => check(true),
       theme: () => { const t = box.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tklife-theme', t); } catch (e) { /* this visit */ } theme(t); },
       retry: () => { state = 'ready'; minVer = null; minSeq = 0; $('#views').replaceChildren(node('p', 'กำลังโหลดเมนู…', 'loading')); reload(); },
-      all: () => go('menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
+      all: () => go(host.central ? 'search' : 'menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
     on(root, 'click', (e) => { const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go); const x = e.target.closest('[data-act]'); if (x && !x.disabled && Object.hasOwn(ACT, x.dataset.act)) ACT[x.dataset.act](x.dataset.k); });
     on(root, 'input', (e) => { if (e.target.id !== 'q') return; q = e.target.value; if (view === 'search') $('#hits').replaceWith(hits(apps())); else { view = 'search'; draw(true); } });
     const wake = () => { if (!live() || state !== 'ready') return; if (want) { want = false; if (!cv) return reload(); nextCheck = fails ? nextCheck : 0; } check(); };
