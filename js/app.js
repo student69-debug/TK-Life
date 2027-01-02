@@ -235,7 +235,7 @@
   const total = () => DEPTS.reduce((t, d) => t + (num(counts[d.id])), 0);
   const tabBar = () => `<nav class="tabbar hub-tabbar" aria-label="เมนูลัด">
     <a href="#" class="on" aria-current="page" data-hub-tb="home">${icon('house')}<span>หน้าแรก</span></a>
-    <button type="button" data-hub-tb="search">${icon('search')}<span>ค้นหา</span></button>
+    ${onlyCentral(me) ? '' : `<button type="button" data-hub-tb="search">${icon('search')}<span>ค้นหา</span></button>`}
     <button type="button" class="tb-main" data-hub-tb="menu" aria-label="เปิดเมนูทุกฝ่าย">${icon('layout-grid')}<span>เมนู</span></button>
     <button type="button" class="tb-bell" data-hub-tb="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n">${total() ? (total() > 99 ? '99+' : total()) : ''}</b></button>
     <button type="button" data-hub-tb="me" aria-label="บัญชีของฉัน">${icon('circle-user-round')}<span>ฉัน</span></button></nav>`;
@@ -253,6 +253,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['2 ม.ค. 2570', 'หน้าครู: แสดงเฉพาะเมนูที่ผู้ดูแลเปิดให้ครู ทั้งหน้าแรก หน้าเมนู และหน้าค้นหา · ไม่มีทางลัดเดิมและปุ่ม "ใช้หน้าเดิม" แล้ว · แจ้งเตือนของทุกฝ่ายเหมือนเดิม'],
     ['1 ม.ค. 2570', 'หน้าเฝ้าระวังระบบ (เจ้าของระบบ): จำนวนผู้ใช้ สถานะระบบ ทยอยเปิดนักเรียนอัตโนมัติ แจ้งเตือนเมื่อผิดปกติ และปุ่มกลับหน้าเดิม'],
     ['31 ธ.ค. 2569', 'หน้าจัดการเมนูแบบง่าย (ผู้ดูแลส่วนกลาง): เพิ่ม แก้ไข ปิดเมนู เลือกผู้ใช้และตำแหน่งในหน้าเดียว บันทึกแล้วมีผลทันที'],
     ['31 ธ.ค. 2569', 'ช่วงที่มีผู้ใช้พร้อมกันจำนวนมาก: เมนูขึ้นก่อน คะแนนและงานค้างทยอยตามมา · ระบบเข้าให้อัตโนมัติ ไม่ต้องรีเฟรช'],
@@ -311,7 +312,11 @@
     return appsAsked ||= (async () => within(sb.from('app_settings').select('apps').limit(1).maybeSingle(), 8000))()
     .then(({ data, error }) => { const ok = !error && data && data.apps && typeof data.apps === 'object'; schoolApps = ok ? data.apps : {}; if (ok) ls.set('tklife-apps', JSON.stringify({ t: Date.now(), a: schoolApps })); }, () => { appsAsked = null; }); };
   const named = (m) => { const x = window.HUB_NAMES?.[m[0] + '/' + m[2]]; return x ? [m[0], x.label, m[2], [m[1], x.words, m[3]].filter(Boolean).join(' '), x.icon, ...m.slice(5)] : m; };
-  const menusOf = (id) => (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable).map(named);
+  // owner, 2 Jan 2027: a teacher sees only the menus of the central list. Nothing of the departments' old lists, on any page, also while the
+  // menus cannot be loaded or are switched off. Executives, other staff and students as before. Looks only: no right changes
+  // shortcut: same roles as group "teacher" of hub_settings.audience_map; change both if that ever changes
+  const onlyCentral = (p) => !!p && ['teacher', 'grade_head', 'admin'].includes(p.role);
+  const menusOf = (id) => onlyCentral(me) ? [] : (deptMenus[id] || (window.HUB_MENUS || []).filter((m) => m[0] === id)).filter(usable).map(named);
   let menusAsked = null;
   // public menu lists (no personal data): kept 6 h on this device, then asked again; always cleaned by cleanMenu
   const MENU_KEY = 'tklife-menus2', MENU_TTL = 6 * 36e5;
@@ -398,12 +403,12 @@
     me = p;
     $('#hub').innerHTML = `${head(p.name || p.email, 'ครู / บุคลากร')}<div class="hub-main">${toNew()}
       <h2 class="hub-hello">${hello()} ${esc(p.name || '')}</h2>
-      <button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>
+      ${onlyCentral(p) ? '<div class="notice" role="status">เมนูปิดใช้งานชั่วคราว · เข้าเว็บของแต่ละฝ่ายและดูแจ้งเตือนได้ตามปกติ</div>' : `<button type="button" class="hub-search" data-hub-tb="search">${icon('search', 'i16')}<span>ค้นหาเมนูของทุกฝ่าย เช่น ซ่อม, นิเทศ, ขออนุญาต</span></button>`}
       ${window.Push ? Push.slot() : ''}${countWarning}<div class="hub-dsecs">${sections()}</div>
-      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กดไอคอนหรือ "เข้าแอป" เพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
+      <p class="muted small">ตัวเลขสีแดง = แจ้งเตือนของคุณที่ยังไม่ได้อ่านจากฝ่ายนั้น (14 วันล่าสุด) · กด${onlyCentral(p) ? '' : 'ไอคอนหรือ'} "เข้าแอป" เพื่อเข้าเว็บของฝ่าย (ใช้สิทธิ์ตามที่ฝ่ายนั้นตั้งไว้) · ตัวเลขหายเมื่อเปิดกระดิ่งในเว็บของฝ่าย · <button type="button" class="hub-linkbtn" data-hub-new>มีอะไรใหม่</button></p></div>${tabBar()}`;
     UI.refreshIcons();
     if (window.Push) { Push.fillAll($('#hub')); if (fresh) Push.badge(total()); }
-    Promise.all([loadMenus(), loadSchoolApps()]).then(() => { const box = $('.hub-dsecs'); if (g === pageGen && box) { box.innerHTML = sections(); UI.refreshIcons(); } });
+    if (!onlyCentral(p)) Promise.all([loadMenus(), loadSchoolApps()]).then(() => { const box = $('.hub-dsecs'); if (g === pageGen && box) { box.innerHTML = sections(); UI.refreshIcons(); } });
   }
   /* ---- student page (owner, 13 Dec 2026: "ไม่อยากให้ไปเด้งที่ Student Life … เป็นศูนย์กลางให้ดึงฟังก์ชั่นของแต่ละฝ่าย"; "ให้ผู้ใช้งานและผู้พัฒนาระบบใช้งานได้ง่าย"):
      the hub loads Student Life's OWN student-page module (window.Parent, the one behind its #/parent) and shows it here, so every student function
@@ -556,7 +561,7 @@
   const homeMark = () => { try { const m = JSON.parse(localStorage.getItem(HOME_KEY)); return m && m.u === uidOf(shown) ? m : null; } catch (e) { return null; } };
   const setMark = (v, keep) => ls.set(HOME_KEY, JSON.stringify({ u: uidOf(shown), v, t: Date.now(), ...(keep ? { keep: 1 } : {}) }));
   // the person chose the page of before: it stays until they choose the new one again (this device, this account; no request is sent meanwhile)
-  const choseOld = () => { const m = homeMark(); return !!(REL.home && m && m.v === 'old' && m.keep); };
+  const choseOld = () => { const m = homeMark(); return !!(REL.home && m && m.v === 'old' && m.keep && !onlyCentral(current)); };
   const toNew = () => (choseOld() ? `<button type="button" class="btn ghost hub-back" data-hub-tonew>${icon('sparkles', 'i16')}ใช้หน้าใหม่</button>` : '');
   document.addEventListener('click', (e) => { if (e.target.closest('[data-hub-tonew]')) { setMark('new'); location.reload(); } });
   // the page's own counts request for the menu version check: shared, and only when its cycle is due (never for students)
@@ -570,7 +575,7 @@
   // true = this account's page was drawn here (menu page, or a card that says what is wrong) · false = the page of today
   async function newHome(p, g) {
     const m = homeMark();
-    if (m && m.v === 'old' && (m.keep || Date.now() - m.t < CLOSED_TTL)) return false;
+    if (m && m.v === 'old' && (m.keep ? !onlyCentral(p) : Date.now() - m.t < CLOSED_TTL)) return false;
     let css, r = null, tries = 0, t0;
     try { css = await within(loadNew(), 12000); } catch (e) { css = null; }
     // the menus are asked first and alone. Busy (no answer, or 429 / 502–504 / 52x) = wait a little longer each time and ask again: sending everybody to the page of
@@ -580,7 +585,7 @@
       try { r = await within(TK.call('data', null, limitSignal(12000)), 13000); } catch (e) { r = null; }
       if (g !== bootGen) return true;
       if ((r && !(r.status === 429 || (r.status >= 502 && r.status < 600))) || tries >= (m && m.v === 'new' ? 9 : 6)) break;
-      const go = await waitCard(pause(tries++), !(m && m.v === 'new'));
+      const go = await waitCard(pause(tries++), !(m && m.v === 'new') && !onlyCentral(p));
       if (g !== bootGen) return true;
       if (go === 'old') return false;
     }
@@ -592,7 +597,7 @@
     // not in the trial, switched off, or not installed: today's page. Any other refusal is about rights: say it, no old menus
     if (r && (r.status === 404 || (r.status === 403 && r.j && r.j.reason === 'closed'))) { setMark('old'); return false; }
     if (r && r.status !== 403) r = null;   // busy / fault / other answer = could not load
-    if (!r && !(m && m.v === 'new')) return false;   // never had the menu page here: a fault of it must not hold up anyone's page
+    if (!r && !(m && m.v === 'new') && !onlyCentral(p)) return false;   // never had the menu page here: a fault of it must not hold up anyone's page
     $('#hub').innerHTML = `${head(p.name || p.email, 'ศูนย์รวมทุกฝ่าย')}<div class="card hub-card" role="alert"><p><b>${r && r.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ใช้หน้าเมนู' : 'โหลดเมนูไม่สำเร็จ'}</b></p><p class="muted">${r && r.status === 403 ? 'ถ้าคิดว่าไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ' : 'ระบบอาจมีผู้ใช้มากหรืออินเทอร์เน็ตช้า ยังอยู่ในระบบ ไม่ต้องเข้าสู่ระบบใหม่'}</p><button type="button" class="btn primary" style="min-height:44px" data-home-retry>ลองใหม่</button></div>`;
     UI.refreshIcons();
     $('#hub').querySelector('[data-home-retry]').onclick = (e) => { e.currentTarget.disabled = true; location.reload(); };
@@ -620,11 +625,11 @@
     if (window.Push) { const s = document.createElement('div'); s.slot = 'push'; s.innerHTML = Push.slot(); box.appendChild(s); Push.fillAll(s); UI.refreshIcons(); }
     const id = shown;
     if (p.role === 'parent') stu = TKStudent.create({ rpc, sb, within, loadSL, loadAC, whole: async () => { try { return !!id && live === id && (await ident()) === id; } catch (e) { return false; } }, late, pause, changed: () => grid?.update(), full: () => openStudent(), fives: { team: fivesYes, open: openFives } });
-    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
+    grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), central: onlyCentral(p), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; if (/^https:\/\/[^\s"'<>\\]+$/.test(a.route || '')) { markFrom(); location.href = a.route; return; } if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
       bell: (n) => (stu ? stu.bell() : tbOpen('bell', n)), full: () => openStudent(), news: whatsNew, signOut,
-      legacy: stu ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
+      legacy: stu || onlyCentral(p) ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
       today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL, site: (id) => new URL(dept(id).url, location.href).href })) : null });
     if (p.role !== 'parent') readCounts().then((r) => showCounts(p, r));

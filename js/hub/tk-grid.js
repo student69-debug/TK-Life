@@ -189,7 +189,7 @@
       const all = btn('ดูทั้งหมด ›', 'all', 'lk'), fc = card('เมนูของฉัน', all, feat.length ? grid(showAll ? feat : feat.slice(0, N)) : node('p', 'ยังไม่มีเมนูที่ฝ่ายต่าง ๆ เผยแพร่ไว้ที่หน้าแรกสำหรับบัญชีนี้', 'empty'));
       if (feat.length > N) { const d = node('div', null, 'more'), b = btn(showAll ? 'แสดงน้อยลง' : 'แสดงเพิ่มเติม (' + (feat.length - N) + ')', 'more'); b.setAttribute('aria-expanded', String(showAll)); d.append(b); fc.append(d); }
       const l = legacy(m); if (m.size || !l.length) put(fc, 3); if (l.length) put(legacyCard(l), 3); if (rec.length) put(card('ใช้งานล่าสุด', null, grid(rec.map((k) => m.get(k)), true)), 5);
-      const back = node('div', null, 'more'); back.append(btn('ใช้หน้าเดิม', 'today', 'btn')); w.append(back);   // stays on the page of before until the person chooses again
+      if (!host.central) { const back = node('div', null, 'more'); back.append(btn('ใช้หน้าเดิม', 'today', 'btn')); w.append(back); }   // stays on the page of before until the person chooses again
       return w;
     }
     function menuView(all) {
@@ -197,7 +197,7 @@
       const every = [...withMore(robin([...m.values()])), ...(stu ? stu.extra() : [])], list = every.filter((a) => !deptF || a.dept === deptF), fl = node('div', null, 'fl'), w = node('div'); fl.setAttribute('role', 'group'); fl.setAttribute('aria-label', 'กรองตามฝ่าย');
       for (const d of ['', ...ORDER]) { const n = every.filter((a) => !d || a.dept === d).length; if (d && !n) continue; const b = btn((d ? DTH[d] : 'ทุกฝ่าย') + ' (' + n + ')', 'dept', d ? 'd-' + d : 'd-all', d); b.setAttribute('aria-pressed', String(deptF === d)); fl.append(b); }
       w.append(node('h1', 'แอปทั้งหมด', 'vt'), fl, card(deptF ? DNAME[deptF] : 'ทุกฝ่าย', list.length + ' เมนู', list.length ? grid(list) : node('p', 'ยังไม่มีเมนู', 'empty')));
-      if (host.staff) { const g = node('div', null, 'sites'); for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; const n = host.count(d.id); b.append(i, node('span', d.name + ' · ' + d.site, 'lb')); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); } w.append(card('เข้าเว็บของฝ่าย', null, g)); }
+      if (host.staff && !host.central) { const g = node('div', null, 'sites'); for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; const n = host.count(d.id); b.append(i, node('span', d.name + ' · ' + d.site, 'lb')); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); } w.append(card('เข้าเว็บของฝ่าย', null, g)); }
       return w;
     }
     // the shortcuts of the page of today that the central menus do not have yet: same list, same filter, same addresses (host.legacy). Nobody loses a service;
@@ -218,16 +218,17 @@
       return b;
     }
     function searchView(m) { const w = node('div'); w.append(node('h1', 'ค้นหาเมนู', 'vt'), finder(), hits(m), node('p', 'ค้นจากเมนูที่บัญชีนี้ใช้ได้เท่านั้น' + (canSave() ? ' · แตะ ☆ เพื่อเพิ่มเป็นเมนูโปรด (สูงสุด ' + PIN_MAX + ')' : ''), 'note')); return w; }
+    const toOld = () => (host.central ? [] : [btn('ใช้หน้าเดิม', 'today')]);   // teachers: the central menus are the only page (owner, 2 Jan 2027)
     function meView(m) {
       const w = node('div'), c = card('บัญชีนี้'), a = node('div', null, 'acts');
       for (const [k, v] of [['ชื่อ', D.me.name || host.name], ['กลุ่มผู้ใช้', GROUP[D.catalog.groups?.[0]] || '-'], ['เมนูที่ใช้ได้', m.size + ' เมนู']]) { const r = node('div', null, 'req'); r.append(node('span', k), node('span', v)); c.append(r); }
       if (access().watch != null && manages()) a.append(btn('เฝ้าระวังระบบ' + (watchN ? ' · ผิดปกติ ' + watchN : ''), 'watch', watchN ? 'btn dng' : 'btn pri'));
       if (manages()) a.append(btn(access().approver ? 'จัดการเมนู' + (reqN ? ' · มีคำขอ ' + reqN : '') : 'จัดการเมนูของฝ่าย', 'admin', 'btn pri'));
-      a.append(btn('มีอะไรใหม่', 'news'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); w.append(node('h1', 'ฉัน', 'vt'), c); return w;
+      a.append(btn('มีอะไรใหม่', 'news'), ...toOld(), btn('ออกจากระบบ', 'signout')); c.append(a); w.append(node('h1', 'ฉัน', 'vt'), c); return w;
     }
     function notice() {
       const c = card(state === 'stale' ? 'เมนูบนหน้านี้อาจไม่เป็นปัจจุบัน' : 'โหลดเมนูไม่สำเร็จ', null, node('p', state === 'stale' ? 'ระบบตอบข้อมูลรุ่นเก่ากว่าที่เคยแสดง (อาจมีการกู้คืนระบบ) จึงซ่อนเมนูไว้ก่อน' : netMsg + ' · ไม่แสดงเมนูเดิมเพราะสิทธิ์อาจเปลี่ยนแล้ว', 'empty')), a = node('div', null, 'acts');
-      c.setAttribute('role', 'alert'); a.append(btn(state === 'stale' ? 'โหลดเมนูใหม่' : 'ลองใหม่', 'retry', 'btn pri'), btn('ใช้หน้าเดิม', 'today'), btn('ออกจากระบบ', 'signout')); c.append(a); return c;
+      c.setAttribute('role', 'alert'); a.append(btn(state === 'stale' ? 'โหลดเมนูใหม่' : 'ลองใหม่', 'retry', 'btn pri'), ...toOld(), btn('ออกจากระบบ', 'signout')); c.append(a); return c;
     }
     function setCounts() {
       const n = host.total() + watchN, s = $('[data-count] b'); if (s) s.textContent = String(n);
