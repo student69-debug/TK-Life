@@ -239,6 +239,50 @@
     <button type="button" class="tb-main" data-hub-tb="menu" aria-label="เปิดเมนูทุกฝ่าย">${icon('layout-grid')}<span>เมนู</span></button>
     <button type="button" class="tb-bell" data-hub-tb="bell" aria-label="การแจ้งเตือน">${icon('bell')}<span>แจ้งเตือน</span><b class="bell-n">${total() ? (total() > 99 ? '99+' : total()) : ''}</b></button>
     <button type="button" data-hub-tb="me" aria-label="บัญชีของฉัน">${icon('circle-user-round')}<span>ฉัน</span></button></nav>`;
+  /* ---- notices of every department in one list, and งานของฉัน (teachers; owner, 2 Jan 2027) ----
+     Only what already exists: each inbox is read with the person's own rights (own rows only), "new" follows the rule of hub_my_counts, so a list and its
+     number agree. Nothing is marked as read here: each department's own bell does that, as before. */
+  const INBOX = 100;
+  async function readInbox() {
+    const id = live, get = (t, src) => within(sb.from(t).select('id,title,body,url,tag,at,read_at').order('at', { ascending: false }).limit(INBOX), 10000).then(({ data, error }) => { if (error) throw error; return (data || []).map((x) => ({ ...x, src })); });
+    const [a, b, c, m] = await Promise.allSettled([get('notices', 'life'), get('acad_notices', 'academic'), get('hr_notices', 'hr'), within(rpc('acad_bell_marks'), 10000)]);
+    if (live !== id) return null;
+    const mk = m.status === 'fulfilled' && m.value ? m.value : {}, seen = Math.max(0, ...[mk.at, mk.cleared].map((x) => Date.parse(x) || 0)), since = Date.now() - 14 * 864e5;
+    const list = [a, b, c].flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).map((x) => { const at = Date.parse(x.at) || 0;
+      return { ...x, t: at, dept: x.src === 'life' && /^#\/repair/.test(x.url || '') ? 'general' : x.src, fresh: !x.read_at && at > since && (x.src !== 'academic' || at > seen) }; });
+    return { list: list.sort((x, y) => y.t - x.t), bad: [[a, 'กิจการนักเรียน · บริหารทั่วไป'], [b, 'วิชาการ'], [c, 'บริหารงานบุคคล']].filter(([r]) => r.status !== 'fulfilled').map((x) => x[1]) };
+  }
+  // the page of a notice: TK ONE SERVICES writes '#/repair/…' for its own '#/…' (nt- / tk-fb without it)
+  const inboxHref = (x) => { const u = String(x.url || ''), one = /^(nt-|tk-fb$)/.test(x.tag || '') || x.dept === 'general', d = dept(one ? 'general' : x.dept), r = one ? u.replace(/^#\/repair\/?/, '#/') : u; return /^#\/[\w\-/?=&.%]*$/.test(r) ? d.url + r : d.url; };
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชั่วโมงที่แล้ว' : new Date(t).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }); };
+  function openInbox(sick, first) {
+    let pick = dept(first) ? first : '', box = null;
+    const d = UI.dialog({ title: 'การแจ้งเตือน', footer: '<button type="button" class="btn ghost" style="min-height:44px" data-close>ปิด</button>', body: '<div id="hub-inbox"></div>' }), el = d.form.querySelector('#hub-inbox');
+    const draw = () => { if (!el.isConnected) return; const all = box ? box.list.filter((x) => !pick || x.dept === pick) : [];
+      el.innerHTML = `${num(sick) ? `<button type="button" class="hub-bell-row" data-hub-watch style="width:100%;text-align:left"><span class="grow"><b>เฝ้าระวังระบบ</b><span class="muted small"> · พบความผิดปกติ</span></span><span class="hub-count">${num(sick)}</span></button>` : ''}
+        <div class="hub-ib-f" role="group" aria-label="เลือกฝ่าย">${[['', 'ทุกฝ่าย', total()], ...DEPTS.map((x) => [x.id, x.name, num(counts[x.id])])].map(([k, t, n]) => `<button type="button" data-ib="${k}" aria-pressed="${pick === k}">${esc(t)}${n ? ` <b class="hub-count">${n > 99 ? '99+' : n}</b>` : ''}</button>`).join('')}</div>
+        ${!box ? '<p class="muted" role="status">กำลังโหลด…</p>' : `${box.bad.length ? `<div class="notice warn" role="alert">โหลดไม่สำเร็จ: ${esc(box.bad.join(' · '))}</div>` : ''}<div class="hub-bell">${all.map((x) => `<a class="hub-bell-row${x.fresh ? ' new' : ''}" href="${esc(inboxHref(x))}"><span class="grow"><b>${esc(x.title)}</b>${x.body ? `<br><span class="small">${esc(x.body)}</span>` : ''}<br><span class="muted small">${esc(dept(x.dept).name)} · ${esc(ago(x.t))}${x.fresh ? ' · ใหม่' : ''}</span></span>${icon('chevron-right', 'i16')}</a>`).join('') || '<p class="muted">ยังไม่มีแจ้งเตือน</p>'}</div>
+        <p class="muted small">ตัวเลขสีแดง = ยังไม่ได้อ่านใน 14 วัน · หายเมื่อเปิดกระดิ่งในเว็บของฝ่ายนั้น (ของบริหารทั่วไปหายเมื่อเปิดกระดิ่งใน Student Life)</p>`}`; UI.refreshIcons(); };
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-ib]'); if (b) { pick = b.dataset.ib; draw(); el.querySelector(`[data-ib="${pick}"]`)?.focus(); } });
+    draw(); const p = current; Promise.all([readInbox(), readCounts()]).then(([r, c]) => { if (!r || current !== p) return; box = r; showCounts(p, c); draw(); });
+  }
+  // a department is listed here when it has a function that says what waits for the signed-in account (its own rights). note = what that function does not cover.
+  // To add one: a row with the function's name; request text for the departments: TK_LIFE_MY_TASKS_REQUEST.md
+  const TASKS = [
+    ['academic', 'acad_todo', (r) => [['ev', 'แบบประเมินการจัดสอบรอคุณตอบ', 'ev'], ['ns', 'คำขอ / นัดนิเทศรอคุณตอบ', 'ns?tab=plan&who=me'], ['fu', 'TK Follow Up: รายงานรอคุณตรวจ', 'fu?tab=status&s=check'], ['back', 'TK Follow Up: รายงานของคุณถูกส่งกลับให้แก้', 'fu'], ['fug', 'TK Follow Up: รายงานกลุ่มสาระรอรับ', 'fu?tab=school'], ['fugb', 'TK Follow Up: รายงานกลุ่มถูกส่งกลับ', 'fu?tab=group']].map(([k, text, route]) => ({ n: num(r[k]), text, route }))],
+    ['academic', 'lp_inbox', (r) => [{ n: num(r.wait), text: 'แผนการสอนรอคุณตรวจ', route: 'lp?tab=check' }, { n: r.returned === true ? 1 : 0, text: 'แผนการสอนของคุณถูกส่งกลับให้แก้', route: 'lp' }]],
+    ['academic', 'ss_sign_todo', (r) => [{ n: Array.isArray(r) ? r.length : 0, text: 'รอคุณลงลายมือชื่อแบบจัดสอนแทน / แลกคาบ', route: /^[0-9a-f-]{36}$/.test(r[0]?.leave_id || '') ? 'sub/form/' + r[0].leave_id : 'sub' }]],
+    ['general', 'sb_me', (r) => [{ n: r.on === true ? num(r.waiting) : 0, text: 'งานสารบรรณ: เรื่องรอคุณดำเนินการ', route: 'sb/queue' }]],
+  ];
+  const TASK_NOTE = { life: 'ทุกงานของฝ่ายนี้ · แตะเพื่อดูที่เว็บของฝ่าย', academic: 'เฉพาะคาบสอนแทนวันนี้ และผลนิเทศห้องเรียน', general: 'เฉพาะแจ้งซ่อม ห้องประชุม ขอใช้รถ ความปลอดภัย และพัสดุ', hr: 'ทุกงานของฝ่ายนี้ · แตะเพื่อดูที่เว็บของฝ่าย' };
+  let tasksKept = null;
+  function readTasks(fresh) {   // kept one minute, asked only when the page is opened
+    const id = live; if (!fresh && tasksKept && tasksKept.id === id && Date.now() - tasksKept.t < 60e3) return tasksKept.p;
+    const p = Promise.allSettled(TASKS.map(([, fn]) => within(rpc(fn), 10000))).then((a) => { const out = Object.fromEntries(DEPTS.map((d) => [d.id, { items: [], bad: false, note: TASK_NOTE[d.id] }]));
+      a.forEach((r, i) => { const [d, , f] = TASKS[i]; if (r.status !== 'fulfilled') { out[d].bad = true; return; } if (r.value) out[d].items.push(...f(r.value).filter((x) => x.n > 0)); });
+      if (Object.values(out).some((x) => x.bad)) tasksKept = null; return out; });
+    tasksKept = { id, t: Date.now(), p }; return p;
+  }
   function tbOpen(k, sick) {
     if (k === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return refresh(30e3); }
     const close = '<button type="button" class="btn ghost" data-close>ปิด</button>';
@@ -253,6 +297,7 @@
   }
   /* ---- มีอะไรใหม่ (CLAUDE.md rule: a changelog for every user-visible change; owner, 15 Dec 2026: "แก้ให้มันจบๆ"): add a line here with each change ---- */
   const CHANGES = [
+    ['2 ม.ค. 2570', 'หน้าครู: ตัวเลขแจ้งเตือนรวมอยู่ที่ปุ่มเมนู · กดตัวเลขสีแดงบนการ์ดฝ่ายเพื่อดูแจ้งเตือนของฝ่ายนั้น · ปุ่ม "งานของฉัน" รวมงานที่รอคุณ · กระดิ่งด้านบนเป็นประวัติแจ้งเตือนรวมทุกฝ่าย'],
     ['2 ม.ค. 2570', 'หน้าครู: ปุ่มเมนูตรงกลางด้านล่างแสดงทางเข้าเว็บไซต์ทั้ง 4 ฝ่ายพร้อมโลโก้ กดแล้วเข้าเว็บของฝ่ายได้ทันที'],
     ['2 ม.ค. 2570', 'หน้าครู: แสดงเฉพาะเมนูที่ผู้ดูแลเปิดให้ครู ทั้งหน้าแรก หน้าเมนู และหน้าค้นหา · ไม่มีทางลัดเดิมและปุ่ม "ใช้หน้าเดิม" แล้ว · แจ้งเตือนของทุกฝ่ายเหมือนเดิม'],
     ['1 ม.ค. 2570', 'หน้าเฝ้าระวังระบบ (เจ้าของระบบ): จำนวนผู้ใช้ สถานะระบบ ทยอยเปิดนักเรียนอัตโนมัติ แจ้งเตือนเมื่อผิดปกติ และปุ่มกลับหน้าเดิม'],
@@ -629,7 +674,7 @@
     grid = TKGrid.mount(box, { tk: TK, css, first, name: p.name || p.email || '', email: p.email || '', title: TITLE[p.role] || '', logo: 'img/hub-mark-clear.png' + stamp, stu, staff: p.role !== 'parent', total: stu ? () => stu.count() : total, count: (d) => num(counts[d]), central: onlyCentral(p), depts: DEPTS.map(({ id, name, site, url, logo }) => ({ id, name, site, url, logo })),
       // a menu of a department: its own site (its rights apply there); Student Life's student page opens here, in place
       open: (a) => { const d = dept(a.dept); if (!d) return; if (/^https:\/\/[^\s"'<>\\]+$/.test(a.route || '')) { markFrom(); location.href = a.route; return; } if (stu && (a.part || stu.part(a))) return stu.go(a.part || stu.part(a)); if (stu && d.id === 'life') return; markFrom(); location.href = d.url + (a.route && /^[\w\-/?=&.%]*$/.test(a.route) ? '#/' + a.route : ''); },
-      bell: (n) => (stu ? stu.bell() : tbOpen('bell', n)), full: () => openStudent(), news: whatsNew, signOut,
+      bell: (n, d) => (stu ? stu.bell() : onlyCentral(p) ? openInbox(n, d) : tbOpen('bell', n)), tasks: readTasks, full: () => openStudent(), news: whatsNew, signOut,
       legacy: stu || onlyCentral(p) ? null : () => Promise.all([loadMenus(), loadSchoolApps()]).then(() => DEPTS.flatMap((d) => menusOf(d.id)).filter((x) => x[2]).map((x) => ({ dept: x[0], label: x[1], route: x[2], words: x[3], icon: x[4] || 'layout-grid' }))),
       today: (keep) => { setMark('old', keep === true); location.reload(); }, lost: () => switched(), refresh: () => refresh(30e3),
       admin: REL.admin || REL.confirmation ? (box2, o) => loadScript('js/hub/tk-admin.js' + stamp).then(() => TKAdmin.mount(box2, { ...o, tk: TK, rel: REL, site: (id) => new URL(dept(id).url, location.href).href })) : null });

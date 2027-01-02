@@ -10,7 +10,7 @@
   const GROUP = { student: 'นักเรียน / ผู้ปกครอง', teacher: 'ครู', executive: 'ผู้บริหาร', staff: 'เจ้าหน้าที่' };
   const PIN_MAX = 8, RECENT_MAX = 4, STORE_PINS = 20, STORE_RECENT = 12, CHECK_MS = 60e3, MAX_WAIT = 15 * 60e3, TIMEOUT = 15000;
   // a small icon set (lucide-like paths, no request); a name without a match gets the grid icon
-  const P = { cal: 'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4', doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6', chart: 'M4 20V4m0 16h17M9 16v-5m5 5V5m5 11V9',
+  const P = { clip: 'M8 4H5v17h14V4h-3M8 2h8v4H8zM8 11h8m-8 4h8', cal: 'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4', doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6', chart: 'M4 20V4m0 16h17M9 16v-5m5 5V5m5 11V9',
     cap: 'M2 9l10-5 10 5-10 5zM6 11v5q6 4 12 0v-5', award: 'M12 15a6 6 0 1 0 0-12 6 6 0 1 0 0 12M8.5 14 7 22l5-3 5 3-1.5-8',
     mega: 'M3 11v2l13 5V6zM16 9a3 3 0 0 1 0 6M6 13l1 6h3l-1-5', msg: 'M4 5h16v11H9l-5 4z', user: 'M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 7 0 0 1 16 0',
     users: 'M5 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 20a6 5 0 0 1 12 0M13 15a6 5 0 0 1 9 5',
@@ -43,7 +43,7 @@
     root.innerHTML = `<style></style><div class="app"><header class="hd"><div class="brand"><img class="mark" alt="" width="44" height="44"><span><b>ศูนย์รวมทุกฝ่าย</b><small>โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม</small></span></div>
 <button class="ib" type="button" data-act="theme"></button><button class="ib bell" type="button" data-act="bell"></button><button class="ib out" type="button" data-act="signout" aria-label="ออกจากระบบ"><span>ออกจากระบบ</span></button></header>
 <slot name="push"></slot><main id="main" tabindex="-1"><p id="err" class="err" role="alert" hidden></p><div id="views"></div></main>
-<nav class="nav" aria-label="เมนูหลัก">${[['home', 'home', 'หน้าแรก'], ['search', 'search', 'ค้นหา'], ['menu', 'grid', 'เมนู'], ['bell', 'bell', 'แจ้งเตือน'], ['me', 'user', 'ฉัน']].map(([g, i, t]) => `<button type="button" ${g === 'bell' ? 'data-act="bell"' : `data-go="${g}"`} class="${g === 'menu' ? 'mid' : g === 'bell' ? 'bell' : ''}" data-i="${i}"><span>${t}</span></button>`).join('')}</nav>
+<nav class="nav" aria-label="เมนูหลัก">${[['home', 'home', 'หน้าแรก'], ['search', 'search', 'ค้นหา'], ['menu', 'grid', 'เมนู'], host.central ? ['tasks', 'clip', 'งานของฉัน'] : ['bell', 'bell', 'แจ้งเตือน'], ['me', 'user', 'ฉัน']].map(([g, i, t]) => `<button type="button" ${g === 'bell' ? 'data-act="bell"' : `data-go="${g}"`} class="${g === 'menu' ? 'mid' : g === 'bell' ? 'bell' : ''}" data-i="${i}"><span>${t}</span></button>`).join('')}</nav>
 <p id="toast" class="toast" role="status" aria-live="polite"></p></div>`;
     $('style').textContent = host.css;
     for (const b of root.querySelectorAll('.nav button')) b.prepend(svg(b.dataset.i));
@@ -51,6 +51,7 @@
 
     /* ---- state of ONE session. Whoever signs in next gets a new mount (js/app.js), so nothing here is ever handed over ---- */
     let watchN = 0, reqN = 0, dead = false, D = null, S = null, view = 'home', showAll = false, deptF = '', q = '', editPins = false, state = 'ready', netMsg = '', adminOff = null,
+      jobs = null,   // งานของฉัน: null = being read
       links = [], showOld = false;   // shortcuts of the page of today (host.legacy), see legacy()
     const stu = host.stu || null;   // a student / parent account: what each menu opens, what comes with it, the bell (js/hub/tk-student.js)
     const kidsNow = () => stu?.kids() || null;   // null = not known: only the way to the student page is shown
@@ -202,11 +203,26 @@
       if (host.staff && !host.central) w.append(sitesCard());
       return w;
     }
+    // งานของฉัน (owner, 2 Jan 2027): only what a department's own function says is waiting for this account; a department without one says so
+    function tasksView() {
+      const w = node('div'), again = btn('โหลดใหม่', 'tasks', 'lk'), all = jobs ? host.depts.flatMap((d) => jobs[d.id].items) : [];
+      w.append(node('h1', 'งานของฉัน', 'vt'));
+      if (!jobs) { w.append(node('p', 'กำลังรวมงานจากทุกฝ่าย…', 'loading')); return w; }
+      const g = node('div', null, 'jobs');
+      for (const d of host.depts) jobs[d.id].items.forEach((x, i) => { const b = btn(null, 'task', 'go', d.id + '/' + i), ic = node('span', null, 'ic'), t = node('span', null, 'lb'); ic.append(svg('clip')); t.append(node('b', x.text), node('small', d.name)); b.append(ic, t, node('span', x.n > 99 ? '99+' : String(x.n), 'cnt'), node('span', '›', 'arr')); g.append(b); });
+      const bad = host.depts.filter((d) => jobs[d.id].bad), part = host.depts.filter((d) => jobs[d.id].note);
+      w.append(card('รอคุณดำเนินการ', again, all.length ? g : node('p', bad.length ? 'ยังอ่านงานได้ไม่ครบ' : 'ยังไม่มีรายการจากส่วนที่เชื่อมต่อแล้ว · อาจมีงานจากส่วนที่อยู่ระหว่างเชื่อมต่อข้อมูลด้านล่าง', 'empty')));
+      if (bad.length) { const e = node('p', 'โหลดงานไม่สำเร็จ: ' + bad.map((d) => d.name).join(' · ') + ' · กด "โหลดใหม่" หรือเปิดดูที่เว็บของฝ่าย', 'err'); e.setAttribute('role', 'alert'); w.append(e); }
+      if (part.length) { const l = node('div', null, 'jobs'); for (const d of part) { const b = btn(null, 'site', 'go', d.id), i = node('img'), t = node('span', null, 'lb'); i.src = d.logo; i.alt = ''; i.width = i.height = 36; t.append(node('b', d.name), node('small', 'อยู่ระหว่างเชื่อมต่อข้อมูล', 'wait'), node('small', jobs[d.id].note)); b.append(i, t, node('span', '›', 'arr')); l.append(b); } w.append(card('อยู่ระหว่างเชื่อมต่อข้อมูล', null, l)); }
+      return w;
+    }
+    function loadTasks(fresh) { jobs = null; host.tasks(fresh).then((r) => { if (dead) return; jobs = r; if (view === 'tasks' && state === 'ready') draw(); }); }
     // the way into each department's own site: same sign-in, its own rights and menus there
     function sitesCard() {
       const g = node('div', null, host.central ? 'sites two2' : 'sites');
       for (const d of host.depts) { const b = btn(null, 'site', 'site d-' + d.id, d.id), i = node('img'), n = host.count(d.id), lb = node('span', host.central ? null : d.name + ' · ' + d.site, 'lb'); i.src = d.logo; i.alt = ''; i.width = i.height = host.central ? 64 : 36;
-        if (host.central) lb.append(node('b', d.name), node('small', d.site)); b.append(i, lb); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); }
+        b.append(i, lb); if (!host.central) { if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); g.append(b); continue; }
+        lb.append(node('b', d.name), node('small', d.site)); const c = node('div', null, 'site2'); c.dataset.k = d.id; c.append(b); g.append(c); }
       return card('เข้าเว็บของฝ่าย', null, g);
     }
     // the shortcuts of the page of today that the central menus do not have yet: same list, same filter, same addresses (host.legacy). Nobody loses a service;
@@ -240,10 +256,11 @@
       c.setAttribute('role', 'alert'); a.append(btn(state === 'stale' ? 'โหลดเมนูใหม่' : 'ลองใหม่', 'retry', 'btn pri'), ...toOld(), btn('ออกจากระบบ', 'signout')); c.append(a); return c;
     }
     function setCounts() {
-      const n = host.total() + watchN, s = $('[data-count] b'); if (s) s.textContent = String(n);
-      for (const b of root.querySelectorAll('.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', 'แจ้งเตือน' + (n ? ' ' + n + ' รายการใหม่' : '')); }
-      for (const b of root.querySelectorAll('.two2 .site')) { const c = host.count(b.dataset.k); b.querySelector('.cnt')?.remove(); if (c) b.append(node('span', c > 99 ? '99+' : String(c), 'cnt')); }
-      const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN) me.append(node('span', reqN > 99 ? '99+' : String(reqN), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
+      // teachers: every number = the sum of the four departments; what the watch page found is counted at ฉัน
+      const wn = host.central ? watchN : 0, n = host.total() + watchN - wn, s = $('[data-count] b'); if (s) s.textContent = String(n);
+      for (const b of root.querySelectorAll(host.central ? '.bell,.nav .mid' : '.bell')) { b.querySelector('.cnt')?.remove(); if (n) b.append(node('span', n > 99 ? '99+' : String(n), 'cnt')); b.setAttribute('aria-label', (b.classList.contains('mid') ? 'เมนู' : 'แจ้งเตือน') + (n ? ' ' + (b.classList.contains('mid') ? 'แจ้งเตือน ' : '') + n + ' รายการใหม่' : '')); }
+      for (const b of root.querySelectorAll('.site2')) { const c = host.count(b.dataset.k); b.querySelector('.cntb')?.remove(); if (c) { const x = btn(null, 'notices', 'cntb', b.dataset.k); x.append(node('span', c > 99 ? '99+' : String(c), 'cnt')); x.setAttribute('aria-label', 'ดูแจ้งเตือน' + DNAME[b.dataset.k] + ' ' + c + ' รายการใหม่'); b.append(x); } }
+      const me = $('.nav [data-go=me]'); me.querySelector('.cnt')?.remove(); if (reqN + wn) me.append(node('span', reqN + wn > 99 ? '99+' : String(reqN + wn), 'cnt')); reqN ? me.setAttribute('aria-label', 'ฉัน มีคำขอเมนูรอพิจารณา ' + reqN + ' รายการ') : me.removeAttribute('aria-label');
     }
     function draw(focusQ) {
       if (dead) return;
@@ -253,7 +270,7 @@
       err.hidden = !netMsg; if (netMsg) err.replaceChildren(node('span', netMsg + ' '), btn('ตรวจอีกครั้ง', 'recheck'));
       if (view === 'admin') return;   // the manager page draws itself
       const m = apps(), ae = root.activeElement, at = ae?.dataset?.k ? [ae.dataset.act, ae.dataset.k] : null;
-      v.replaceChildren(({ home: homeView, menu: menuView, search: searchView, me: meView }[view] || homeView)(m)); setCounts();
+      v.replaceChildren(({ home: homeView, menu: menuView, tasks: tasksView, search: searchView, me: meView }[view] || homeView)(m)); setCounts();
       if (focusQ) { const i = $('#q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
       else if (at) { const k = CSS.escape(at[1]); (v.querySelector(`[data-act="${at[0]}"][data-k="${k}"]:not([disabled])`) || v.querySelector(`[data-k="${k}"]:not([disabled])`) || v.querySelector('[data-act=edit-pins]'))?.focus(); }
     }
@@ -300,11 +317,11 @@
     async function go(v) {
       if (state !== 'ready') return;
       if (adminOff && adminOff.dirty && adminOff.dirty() && !(await UI.confirm('มีการแก้ไขที่ยังไม่บันทึก ออกจากหน้าจัดการหรือไม่?', { ok: 'ออก', cancel: 'อยู่ต่อ', tone: 'warn' }))) return;
-      closeAdmin(); if (v !== view || v === 'search') { view = v; showAll = editPins = false; draw(v === 'search'); if (v !== 'search') $('#main').focus({ preventScroll: true }); }
+      closeAdmin(); if (v !== view || v === 'search') { view = v; showAll = editPins = false; if (v === 'tasks') loadTasks(); draw(v === 'search'); if (v !== 'search') $('#main').focus({ preventScroll: true }); }
       window.scrollTo(0, 0); check(); host.refresh();
     }
     const theme = (t) => { t === 'dark' ? box.setAttribute('data-theme', 'dark') : box.removeAttribute('data-theme'); const b = $('[data-act=theme]'); b.replaceChildren(svg(t === 'dark' ? 'sun' : 'moon')); b.setAttribute('aria-label', t === 'dark' ? 'ใช้พื้นสว่าง' : 'ใช้พื้นมืด'); };
-    const ACT = { open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(watchN), watch: () => openAdmin('watch'), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: () => openAdmin(), recheck: () => check(true),
+    const ACT = { notices: (k) => host.bell(0, k), tasks: () => { loadTasks(true); draw(); }, task: (k) => { const [d, i] = k.split('/'), x = jobs?.[d]?.items[i]; if (x) host.open({ dept: d, route: x.route }); }, open: (k) => open(k), site: (k) => host.open({ dept: k, route: '' }), full: () => host.full(), score: (k) => stu?.go('score', null, k), job: (k) => { const x = stu?.jobs()[Number(k)]; if (x) stu.go(x.part, x.id); }, fives: () => stu?.go('fives'), bell: () => host.bell(watchN), watch: () => openAdmin('watch'), news: () => host.news(), signout: () => host.signOut(), today: () => host.today(true), oldopen: (k) => { const o = links[Number(k)]; if (o) host.open({ dept: o.dept, route: o.route }); }, moreold: () => { showOld = !showOld; draw(); }, admin: () => openAdmin(), recheck: () => check(true),
       theme: () => { const t = box.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('tklife-theme', t); } catch (e) { /* this visit */ } theme(t); },
       retry: () => { state = 'ready'; minVer = null; minSeq = 0; $('#views').replaceChildren(node('p', 'กำลังโหลดเมนู…', 'loading')); reload(); },
       all: () => go(host.central ? 'search' : 'menu'), more: () => { showAll = !showAll; draw(); }, dept: (k) => { deptF = k; draw(); }, 'edit-pins': () => { editPins = !editPins; draw(); }, pin, up: (k) => move(k, -1), down: (k) => move(k, 1) };
